@@ -58,7 +58,7 @@
             <kbd>⌘ K</kbd>
           </label>
           <button class="button button-secondary export-button" id="export-csv" type="button"><i class="icon ph ph-download-simple" aria-hidden="true"></i><span>Экспорт CSV</span></button>
-          <button class="button button-secondary phone-open-button" id="phone-open" type="button" aria-expanded="false" aria-controls="phone-dock"><img class="telegram-logo" src="./assets/telegram-logo.svg" alt=""><span>Telegram</span></button>
+          <a class="button button-secondary phone-open-button" id="phone-open" href="https://t.me/mxceleratebot" target="_blank" rel="noopener noreferrer" aria-label="Открыть Telegram-бота metrix"><img class="telegram-logo" src="./assets/telegram-logo.svg" alt=""><span>Telegram</span></a>
         </div>
       </header>
 
@@ -120,7 +120,7 @@
           <div class="tab-panel" id="panel-new" role="tabpanel" aria-labelledby="tab-new">
             <div class="region-heading table-title"><div><h2>Топ-15 новых постановок</h2><p class="region-subtitle">Ранжирование по чистой ожидаемой выгоде EV с учётом min_pack</p></div></div>
             <div class="table-scroll plan-table-scroll"><table class="data-table plan-table"><thead><tr><th scope="col" class="num">№</th><th scope="col">Точка</th><th scope="col">Товар</th><th scope="col" class="num">Прогноз</th><th scope="col" class="num">Чистая выгода EV</th><th scope="col">Окупаемость min_pack за 2 мес.</th><th scope="col">Причина для ТП</th><th scope="col">Telegram</th></tr></thead><tbody>
-              <tr><td class="num">1</td><th scope="row"><button class="table-link" type="button" data-phone-open="true" aria-label="Открыть Telegram-рекомендацию для O0016">O0016</button><small>АЗС, Р04</small></th><td><b>S19</b> Энергетик 0,45 л<small>min_pack 12 шт</small></td><td class="num">44 шт/мес.<small>20,7 кг</small></td><td class="num">28 600 ₸</td><td><span class="chance"><i style="--chance:88%"></i></span><b class="num">88%</b></td><td>АЗС с высоким импульсом: активно берёт колу 0,5 л и батончики, аналоги дают 44 шт/мес.</td><td><span class="event-status status-pending">Ожидает</span></td></tr>
+              <tr><td class="num">1</td><th scope="row"><a class="table-link" href="https://t.me/mxceleratebot" target="_blank" rel="noopener noreferrer" aria-label="Открыть Telegram-бота для рекомендации O0016">O0016</a><small>АЗС, Р04</small></th><td><b>S19</b> Энергетик 0,45 л<small>min_pack 12 шт</small></td><td class="num">44 шт/мес.<small>20,7 кг</small></td><td class="num">28 600 ₸</td><td><span class="chance"><i style="--chance:88%"></i></span><b class="num">88%</b></td><td>АЗС с высоким импульсом: активно берёт колу 0,5 л и батончики, аналоги дают 44 шт/мес.</td><td><span class="event-status status-pending">Ожидает</span></td></tr>
             </tbody></table></div>
             <p class="table-footnote">Показана одна описанная в кейсе пара. Остальные строки плана здесь не раскрыты.</p>
           </div>
@@ -175,29 +175,7 @@
         </section>
       </div>
     </main>
-
-    <aside class="phone-dock" id="phone-dock" aria-label="Мобильный экран Telegram-бота">
-      <div class="phone-dock-head"><div><h2>Telegram-бот ТП</h2><p>Мобильный экран</p></div><button type="button" class="icon-button phone-close" id="phone-close" aria-label="Скрыть мобильный экран"><i class="icon ph ph-x" aria-hidden="true"></i></button></div>
-      <div class="phone-frame">
-        <div class="phone-statusbar"><i class="icon ph ph-cell-signal-full" aria-hidden="true"></i></div>
-        <header class="telegram-header"><span class="bot-avatar" aria-hidden="true"><i class="icon ph ph-robot"></i></span><div><strong>metrix ТП-помощник</strong><span>бот</span></div><span class="phone-more" aria-hidden="true"><i class="icon ph ph-dots-three" aria-hidden="true"></i></span></header>
-        <div class="telegram-chat" id="telegram-chat">
-          <div class="date-pill">Сегодня</div>
-          <div class="chat-bubble user-bubble">O0016</div>
-          <article class="chat-bubble bot-bubble">
-            <h3>АЗС, Р04</h3><p class="chat-meta">ТП R01 Айгерим <span>O0016</span></p>
-            <div class="chat-section"><h4>Предложить новое</h4><p><b>S19 Энергетик 0,45 л</b></p><dl><div><dt>Прогноз</dt><dd>44 шт/мес.</dd></div><div><dt>Выгода EV</dt><dd>28 600 ₸</dd></div><div><dt>Вес</dt><dd>20,7 кг</dd></div><div><dt>Окупит min_pack</dt><dd>88%</dd></div></dl><p class="chat-reason">Высокий импульсный спрос. Аналоги дают 44 шт/мес.</p></div>
-            <div class="chat-section"><h4>Дозаказать сейчас</h4><p>S01, S22</p></div>
-            <div class="chat-section"><h4>Не предлагать</h4><p><b>S34 Корм влажный</b><br>Нет зоополки.</p></div>
-          </article>
-          <p class="bot-note" id="bot-note" aria-live="polite">Ответы в этом макете не отправляются.</p>
-          <div class="telegram-actions"><button type="button" class="telegram-action action-place" data-bot-action="Поставил">Поставил</button><button type="button" class="telegram-action" data-bot-action="Отказ: нет места">Отказ: нет места</button><button type="button" class="telegram-action" data-bot-action="Отказ: цена">Отказ: цена</button></div>
-        </div>
-        <div class="telegram-input"><span aria-hidden="true"><i class="icon ph ph-plus"></i></span><span>Сообщение</span><span aria-hidden="true"><i class="icon ph ph-microphone"></i></span></div>
-        <div class="phone-home" aria-hidden="true"></div>
-      </div>
-    </aside>
-  </div>
+</div>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
   <script src="./app.js" defer></script>

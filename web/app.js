@@ -15,8 +15,6 @@
   const navNodes = [...document.querySelectorAll('[data-screen]')];
   const breadcrumb = document.querySelector('#breadcrumb-current');
   const toast = document.querySelector('#toast');
-  const phoneDock = document.querySelector('#phone-dock');
-  const phoneOpen = document.querySelector('#phone-open');
   const supervisorSelect = document.querySelector('#supervisor-select');
 
   function setUrlState(key, value) {
@@ -63,12 +61,6 @@
     const route = event.target.closest('[data-screen], [data-open-screen]');
     if (route) {
       openScreen(route.dataset.screen || route.dataset.openScreen);
-      return;
-    }
-    if (event.target.closest('[data-phone-open]')) {
-      phoneDock.classList.add('is-open');
-      phoneOpen.setAttribute('aria-expanded', 'true');
-      document.querySelector('#phone-close').focus();
       return;
     }
     const feedButton = event.target.closest('[data-feed-filter]');
@@ -204,8 +196,6 @@
     }
     if (event.key === 'Escape') {
       searchInput.blur();
-      phoneDock.classList.remove('is-open');
-      phoneOpen.setAttribute('aria-expanded', 'false');
       document.querySelector('#sidebar').classList.remove('is-open');
     }
   });
@@ -227,7 +217,7 @@
       showToast(`Найден торговый представитель ${normalized}.`);
       return;
     }
-    const candidates = [...document.querySelectorAll('[data-rep], .event-item, .plan-table tbody tr, #sku-rows tr, #outlet-title, .bot-bubble')];
+    const candidates = [...document.querySelectorAll('[data-rep], .event-item, .plan-table tbody tr, #sku-rows tr, #outlet-title')];
     const target = candidates.find((node) => node.textContent.toUpperCase().includes(normalized));
     if (!target) {
       setUrlState('q', normalized);
@@ -246,10 +236,6 @@
       openScreen('plan');
     } else if (target.matches('#outlet-title')) {
       openScreen('outlet');
-    } else if (target.matches('.bot-bubble')) {
-      openScreen('plan');
-      phoneDock.classList.add('is-open');
-      phoneOpen.setAttribute('aria-expanded', 'true');
     }
     target.classList.add('search-match');
     setUrlState('q', normalized);
@@ -261,20 +247,6 @@
     const expanded = sidebar.classList.toggle('is-open');
     event.currentTarget.setAttribute('aria-expanded', String(expanded));
   });
-  phoneOpen.addEventListener('click', () => {
-    const isOpen = phoneDock.classList.toggle('is-open');
-    phoneOpen.setAttribute('aria-expanded', String(isOpen));
-    if (isOpen) document.querySelector('#phone-close').focus();
-  });
-  document.querySelector('#phone-close').addEventListener('click', () => {
-    phoneDock.classList.remove('is-open');
-    phoneOpen.setAttribute('aria-expanded', 'false');
-    phoneOpen.focus();
-  });
-  document.querySelectorAll('[data-bot-action]').forEach((button) => {
-    button.addEventListener('click', () => showToast('Ответ не отправлен. Telegram в этом макете не подключён.'));
-  });
-
   document.querySelector('#export-csv').addEventListener('click', () => {
     const screen = document.querySelector(`#screen-${currentScreen}`);
     const tables = [...screen.querySelectorAll('table')].filter((table) => table.closest('[hidden]') === null);
