@@ -214,3 +214,33 @@ SV7,Данияр,R03
 
 `npm run test:supervisors` — 18 проверок раздела «Супервайзеры» в том же изолированном режиме: CSV (корректный файл, пустые поля, неизвестный ТП, повторы, конфликт, неверные ID и имена, кодировки, `;` и BOM), отказ без входа и без заголовка CSRF, ограничение подбора пароля, preview без изменений базы, атомарность при сбое записи, повторяемость, журнал, сводки, ручное добавление, переназначение, архив, недоступность служебных файлов сайта.
 SQL-функции проверяются на локальном PostgreSQL (см. отчёт в PR): откат при устаревшем закреплении, повтор без изменений, отказ `anon` на запись и чтение журнала.
+
+## 9. Telegram Mini App (`/api/tma/*`, страница `/tma/`)
+
+Подробная инструкция (Supabase, туннель, @BotFather): `TELEGRAM_MINI_APP.md`.
+
+- **Вход:** заголовок `Authorization: tma <initData>` в каждом запросе. Сервер проверяет подпись (`telegram-auth.ts`: HMAC-SHA256, ключ `HMAC_SHA256("WebAppData", TELEGRAM_BOT_TOKEN)`), срок `auth_date` — 24 ч. Без подписи или с чужой/просроченной подписью → `401`; без `TELEGRAM_BOT_TOKEN` на сервере → `503`. Telegram ID из тела запроса или URL не используется.
+- **Права:** `access.ts`. Обычный пользователь работает только со своим подтверждённым ТП (или ТП из `TELEGRAM_REP_MAP`); `?rep=` с чужим ТП → `403`. Администратор (`TELEGRAM_ADMIN_IDS`) передаёт `?rep=R05` для любого ТП.
+- **Запись:** `POST /items/:id/events` → `canMark` → `recordFieldEvent` → `record_field_event`, `tg_callback_id = "tma:<key>"`. Новых таблиц и миграций нет.
+- Все ответы — `Cache-Control: no-store`; служебных полей Telegram в ответах нет.
+
+| Метод и путь | Кто | Тело / параметры | Ответ |
+|---|---|---|---|
+| `GET /tma/me` | все | — | `{ user, is_admin, rep_id, locked, request: {status, requested_rep_id} \| null, admins_configured, reps[], pending_count? }` |
+| `POST /tma/request` | не админ | `{ rep_id }` | `201 { request, admins_notified }` · `400` · `403` (REP_MAP) · `409` уже подтверждён · `503` нет администраторов |
+| `GET /tma/plan` | ТП / админ `?rep=` | — | `{ rep, done, touched, items[] }` — новые постановки по убыванию EV |
+| `GET /tma/outlets` | ТП / админ | — | `{ rep_id, outlets: [{ outlet_id, type, district, total, touched, done }] }` |
+| `GET /tma/outlets/:id` | ТП / админ | `O0016`, `о16` | карточка: `outlet, is_new, foreign, traffic_profile, new[], current[] (12), current_total, do_not_sell[]`; чужая → `403` |
+| `GET /tma/items/:id` | ТП / админ | — | `{ item, outlet, history[] }`; чужая → `403`; устарела → `404` |
+| `POST /tma/items/:id/events` | ТП / админ | `{ status, key }`, key — uuid нажатия | `201` · `200 duplicate` · `400` · `403` · `409` устарела |
+| `GET /tma/admin/supervisors` | админ | — | `[{ supervisor_id, supervisor_name, reps_count }]` |
+| `GET /tma/admin/team/:svId` | админ | — | `{ supervisor_id, supervisor_name, kpi, reps[] }` |
+| `GET /tma/admin/events` | админ | `limit` ≤ 200, `rep` | отметки с `rep_name`, `sku_name`, новые сверху |
+| `GET /tma/admin/requests` | админ | — | заявки `pending` |
+| `POST /tma/admin/requests/:tgId` | админ | `{ approve: true \| false }` | `200` · `409` уже обработана; пользователю уходит сообщение от бота |
+
+Уведомления (новая заявка → администраторам с кнопками `apr:/rej:` бота; решение → пользователю) отправляются через Bot API. Если отправить не удалось, действие всё равно выполняется, а ошибка пишется в лог без токена.
+
+`TMA_URL` (https, в `backend/.env`) — бот ставит кнопку меню «Приложение» и включает `/app`.
+
+`npm run test:miniapp` — 12 проверок в изолированном локальном режиме: подпись, срок и подмена `initData`; заявка → уведомление → подтверждение; доступ к чужому ТП, точке и строке; подмена `tg_user_id` в теле; идемпотентность отметок; разделы администратора; `TELEGRAM_REP_MAP`; `/app`; раздача `/tma/` с CSP и отсутствие ключей в браузерном коде.

@@ -188,6 +188,10 @@ npx serve .
 
 Подробности, формат CSV и коды ошибок — `backend/API_CONTRACT.md`, разделы 4–6.
 
+### Telegram Mini App
+
+Мини-приложение бота @mytmetrixbot: план ТП, карточки товаров, отметки, точки; для администратора — команда, лента отметок, заявки. Страница `web/tma/`, адрес `http://localhost:4000/tma/` (в Telegram — через HTTPS-туннель). Настройка Supabase, туннеля и @BotFather — в [`TELEGRAM_MINI_APP.md`](TELEGRAM_MINI_APP.md).
+
 ## 🗄 Контракт данных (Supabase)
 
 > ⚠️ **Важно:** сырой `shipments.csv` (`578 тыс.` строк) в базу **не загружаем**. Сидер заливает только готовые агрегаты из `submission/` и `ml/export_web.json`.

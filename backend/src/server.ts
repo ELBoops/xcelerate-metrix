@@ -7,6 +7,7 @@ import cors from 'cors';
 import { MODE, ROOT, repo } from './supabase.js';
 import { createAccess, type Access } from './access.js';
 import { createWebAuth, type WebAuth } from './web-auth.js';
+import { createMiniAppRouter, type Notify } from './miniapp.js';
 import {
   commitCsv, createSupervisor, freeReps, listSupervisors, previewCsv, reassignRep, setSupervisorStatus,
   supervisorChanges, supervisorHistory,
@@ -26,7 +27,11 @@ function sameSecret(given: string, expected: string): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
-export function createApp(opts: { access?: Access; internalToken?: string; webAuth?: WebAuth; serveWeb?: boolean } = {}) {
+export function createApp(opts: {
+  access?: Access; internalToken?: string; webAuth?: WebAuth; serveWeb?: boolean;
+  /** Токен бота для проверки initData мини-аппа (по умолчанию TELEGRAM_BOT_TOKEN). */
+  botToken?: string; notify?: Notify;
+} = {}) {
   const access = opts.access ?? createAccess();
   const auth = opts.webAuth ?? createWebAuth();
   const internalToken = (opts.internalToken ?? process.env.INTERNAL_API_TOKEN ?? '').trim();
@@ -122,6 +127,12 @@ export function createApp(opts: { access?: Access; internalToken?: string; webAu
     res.status(result.duplicate ? 200 : 201).json(result);
   }));
 
+  // --------------------------- Telegram Mini App ---------------------------
+  // Пользователь — только из initData (HMAC с токеном бота), права — access.ts, отметки — record_field_event.
+  app.use('/api/tma', createMiniAppRouter({
+    access, botToken: opts.botToken ?? process.env.TELEGRAM_BOT_TOKEN ?? '', notify: opts.notify,
+  }));
+
   // --------------------------- администрирование сайта ---------------------------
   app.post('/api/admin/login', route((req, res) => auth.login(req, res) as Promise<unknown>));
   app.post('/api/admin/logout', (req, res) => auth.logout(req, res));
@@ -187,11 +198,22 @@ export function createApp(opts: { access?: Access; internalToken?: string; webAu
   // Тот же адрес, что у API: cookie администратора работает без передачи секретов в браузер.
   if (opts.serveWeb ?? process.env.SERVE_WEB !== '0') {
     const webDir = path.join(ROOT, 'web');
-    const allowed = /^\/(?:index\.html|[\w-]+\.(?:css|js)|assets\/[\w.-]+\.(?:svg|png|webp|ico))$/;
+    const allowed = /^\/(?:index\.html|[\w-]+\.(?:css|js)|assets\/[\w.-]+\.(?:svg|png|webp|ico)|tma\/(?:index\.html|[\w-]+\.(?:css|js)))$/;
+    // Мини-апп: свой CSP (скрипт Telegram — единственный внешний), без кэша — Telegram держит старые версии
+    const tmaHeaders = {
+      'X-Content-Type-Options': 'nosniff',
+      'Cache-Control': 'no-cache',
+      'Referrer-Policy': 'no-referrer',
+      'Content-Security-Policy':
+        "default-src 'self'; script-src 'self' https://telegram.org; style-src 'self'; img-src 'self' data:; " +
+        "connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
+    };
     app.get(/^\/(?!api\/).*/, (req, res, next) => {
-      const p = req.path === '/' ? '/index.html' : req.path;
+      if (req.path === '/tma') return res.redirect(301, '/tma/');
+      const p = req.path === '/' ? '/index.html' : req.path === '/tma/' ? '/tma/index.html' : req.path;
       if (!allowed.test(p) || /generate-config|\.example\./.test(p)) return next();
-      res.sendFile(path.join(webDir, p), { dotfiles: 'deny', headers: { 'X-Content-Type-Options': 'nosniff' } }, (e) => e && next());
+      const headers = p.startsWith('/tma/') ? tmaHeaders : { 'X-Content-Type-Options': 'nosniff' };
+      res.sendFile(path.join(webDir, p), { dotfiles: 'deny', headers }, (e) => e && next());
     });
   }
 
@@ -215,6 +237,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     console.warn('⚠ INTERNAL_API_TOKEN не задан — POST /api/field-events выключен (в режиме Supabase бот пишет в базу напрямую).');
   }
   const port = Number(process.env.PORT ?? 4000);
+  if (!process.env.TELEGRAM_BOT_TOKEN) console.warn('⚠ TELEGRAM_BOT_TOKEN не задан — мини-приложение (/tma/) не сможет проверить вход.');
   if (!process.env.WEB_ADMINS) console.warn('⚠ WEB_ADMINS не задан — вход администратора сайта выключен (npm run admin:hash).');
-  createApp().listen(port, () => console.log(`Сайт: http://localhost:${port}/ · API: http://localhost:${port}/api (режим данных: ${MODE})`));
+  createApp().listen(port, () => console.log(`Сайт: http://localhost:${port}/ · Мини-апп: http://localhost:${port}/tma/ · API: http://localhost:${port}/api (режим данных: ${MODE})`));
 }

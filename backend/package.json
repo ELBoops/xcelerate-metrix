@@ -13,6 +13,7 @@
     "typecheck": "tsc --noEmit",
     "test:bot": "tsx scripts/smoke-bot.ts",
     "test:supervisors": "tsx scripts/test-supervisors.ts",
+    "test:miniapp": "tsx scripts/test-miniapp.ts",
     "admin:hash": "tsx scripts/hash-password.ts"
   },
   "dependencies": {
