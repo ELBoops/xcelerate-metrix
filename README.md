@@ -178,6 +178,16 @@ npx serve .
 
 Статический интерфейс находится в `web/index.html`. После `npm run build` запустите его через HTTP-сервер. Сводка, план ТП, карточка точки, анализ модели, поиск и отметки Telegram читают данные из Supabase; изменения `field_events` приходят через Realtime.
 
+### Раздел «Супервайзеры» (администрирование)
+
+Список супервайзеров, карточка команды, ручное добавление, импорт CSV (`supervisor_id,supervisor_name,rep_id`) с проверкой до записи и переназначение ТП. Изменения доступны только администратору сайта.
+
+1. Примените миграции по порядку: `supabase/migrations/20261212210000_telegram_bot_reliability.sql`, затем `20261212230000_supervisors_admin.sql` (Supabase → SQL Editor).
+2. Создайте учётную запись: `cd backend && npm run admin:hash -- <логин>` и добавьте строку `WEB_ADMINS=…` в `backend/.env`.
+3. Запустите `npm run dev:server` и откройте сайт **через сервер**: `http://localhost:4000/?screen=supervisors` (cookie администратора работает только с того же адреса).
+
+Подробности, формат CSV и коды ошибок — `backend/API_CONTRACT.md`, разделы 4–6.
+
 ## 🗄 Контракт данных (Supabase)
 
 > ⚠️ **Важно:** сырой `shipments.csv` (`578 тыс.` строк) в базу **не загружаем**. Сидер заливает только готовые агрегаты из `submission/` и `ml/export_web.json`.

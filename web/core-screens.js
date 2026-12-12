@@ -192,6 +192,7 @@ if (!config?.url || !config?.publishableKey || config.publishableKey.includes('r
     planDataStatus.textContent = `Загружаем план ${repId} из ядра…`;
     const rep = lookups.repsById.get(repId);
     setText('#rep-context', `${repId} ${rep?.rep_name ?? ''}`.trim());
+    setText('#plan-supervisor-link', rep?.supervisor_id ? `Группа ${rep.supervisor_id}` : 'Сводка');
     setText('#plan-title', `План торгового представителя ${repId}`);
     setText('#plan-new-footnote', 'Загружаем строки плана…');
     showRowsMessage('#plan-new-rows', 8, 'Загружаем рекомендации…');

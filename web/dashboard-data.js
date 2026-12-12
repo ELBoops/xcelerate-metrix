@@ -171,12 +171,22 @@ if (!config?.url || !config?.publishableKey || config.publishableKey.includes('r
 
   async function refreshDashboard() {
     const requestId = ++generation;
-    const supervisorId = supervisorSelect.value || 'SV1';
+    const supervisorId = supervisorSelect.value;
+    if (!supervisorId) { setLoading('В базе нет супервайзеров.'); return; }
     setLoading(`Загружаю данные ${supervisorId}…`);
     try {
       const groupReps = reps.filter((rep) => rep.supervisor_id === supervisorId);
       const repIds = groupReps.map((rep) => rep.rep_id);
-      if (!repIds.length) throw new Error(`В базе нет представителей группы ${supervisorId}.`);
+      if (!repIds.length) {
+        // новый супервайзер без представителей: пустая команда и нулевые показатели, а не ошибка
+        activeReps = [];
+        activePlans = [];
+        renderTeam([], outlets, []);
+        renderSummary([], outlets, [], [], supervisorId);
+        setLoading(`У ${supervisorId} пока нет торговых представителей. Назначьте их в разделе «Супервайзеры».`);
+        status.textContent = '';
+        return;
+      }
       const [plans, events] = await Promise.all([
         fetchAll(client, 'plan_items', 'id, rep_id, action, units, amount_kzt, kg, expected_value_kzt, prob_pass_min_pack', repIds),
         fetchAll(client, 'field_events', 'id, plan_item_id, rep_id, status', repIds),
@@ -204,15 +214,22 @@ if (!config?.url || !config?.publishableKey || config.publishableKey.includes('r
         client.from('model_report').select('payload, updated_at').eq('id', 'latest').maybeSingle()
           .then(({ data, error }) => { if (error) throw error; return data; }),
       ]);
-      const groups = [...new Set(reps.map((rep) => rep.supervisor_id).filter(Boolean))].sort();
+      // справочник супервайзеров (имя, статус); если миграция ещё не применена — ID из reps
+      const directory = await client.from('supervisors').select('supervisor_id, supervisor_name, status')
+        .then(({ data, error }) => (error ? [] : data ?? []));
+      const names = new Map(directory.map((row) => [row.supervisor_id, row]));
+      const withReps = new Set(reps.map((rep) => rep.supervisor_id).filter(Boolean));
+      const groups = [...new Set([...withReps, ...directory.filter((row) => row.status === 'active').map((row) => row.supervisor_id)])]
+        .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
       supervisorSelect.replaceChildren(...groups.map((group) => {
         const option = document.createElement('option');
         option.value = group;
-        option.textContent = group;
+        const name = names.get(group)?.supervisor_name;
+        option.textContent = name && name !== group ? `${group} · ${name}` : group;
         return option;
       }));
       const requested = new URL(window.location.href).searchParams.get('sv');
-      supervisorSelect.value = groups.includes(requested) ? requested : (groups.includes('SV1') ? 'SV1' : groups[0]);
+      supervisorSelect.value = groups.includes(requested) ? requested : (groups[0] ?? '');
       supervisorSelect.addEventListener('change', refreshDashboard);
       await refreshDashboard();
       client

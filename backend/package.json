@@ -10,7 +10,10 @@
     "dev:bot": "tsx watch src/bot.ts",
     "start:server": "tsx src/server.ts",
     "start:bot": "tsx src/bot.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:bot": "tsx scripts/smoke-bot.ts",
+    "test:supervisors": "tsx scripts/test-supervisors.ts",
+    "admin:hash": "tsx scripts/hash-password.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.0",

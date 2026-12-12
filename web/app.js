@@ -3,7 +3,8 @@
     dashboard: 'Сводка супервайзера',
     plan: 'План торгового представителя',
     outlet: 'Карточка точки',
-    model: 'Анализ модели'
+    model: 'Анализ модели',
+    supervisors: 'Супервайзеры'
   };
   const url = new URL(window.location.href);
   const initialScreen = url.searchParams.get('screen');
@@ -151,7 +152,7 @@
     document.querySelector('#context-empty').hidden = true;
     screenNodes.forEach((node) => { node.hidden = node.id !== `screen-${currentScreen}`; });
     openScreen(currentScreen);
-    setUrlState('sv', event.target.value === 'SV1' ? '' : event.target.value);
+    setUrlState('sv', event.target.value);
   });
 
   document.querySelector('#sku-search').addEventListener('input', filterSkuRows);
@@ -239,6 +240,7 @@
       dashboard: '.team-table',
       plan: '.tab-panel:not([hidden]) .plan-table',
       outlet: '.sku-table',
+      supervisors: '.sv-table',
     }[currentScreen];
     const table = currentScreen === 'model'
       ? screen.querySelector('#model-group-table') || screen.querySelector('.baseline-table')
@@ -259,10 +261,7 @@
   });
   function csvCell(value) { return /[;"\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value; }
 
-  if (url.searchParams.has('sv') && url.searchParams.get('sv') !== 'SV1') {
-    supervisorSelect.value = [...supervisorSelect.options].find((option) => option.value.startsWith(url.searchParams.get('sv')))?.value || supervisorSelect.options[0].value;
-    supervisorSelect.dispatchEvent(new Event('change'));
-  }
+  // список супервайзеров приходит из базы (dashboard-data.js), выбор из URL применяется там
   const savedRep = url.searchParams.get('rep');
   if (savedRep && [...document.querySelector('#rep-select').options].some((option) => option.value === savedRep)) {
     document.querySelector('#rep-select').value = savedRep;

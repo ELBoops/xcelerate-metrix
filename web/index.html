@@ -22,7 +22,7 @@
       <label class="field-label" for="supervisor-select">Супервайзер</label>
       <div class="select-wrap supervisor-wrap">
         <select id="supervisor-select" aria-label="Выбрать супервайзера">
-          <option value="SV1">SV1</option>
+          <option value="">Загрузка…</option>
         </select>
         <i class="icon ph ph-caret-down" aria-hidden="true"></i>
       </div>
@@ -32,6 +32,7 @@
         <button class="nav-item" type="button" data-screen="plan"><i class="icon ph ph-list-bullets" aria-hidden="true"></i><span>План представителя</span></button>
         <button class="nav-item" type="button" data-screen="outlet"><i class="icon ph ph-storefront" aria-hidden="true"></i><span>Карточка точки</span></button>
         <button class="nav-item" type="button" data-screen="model"><i class="icon ph ph-chart-bar" aria-hidden="true"></i><span>Анализ модели</span></button>
+        <button class="nav-item" type="button" data-screen="supervisors"><i class="icon ph ph-users-three" aria-hidden="true"></i><span>Супервайзеры</span></button>
       </nav>
 
       <div class="sidebar-bottom">
@@ -59,13 +60,13 @@
       </header>
 
       <div class="page-content">
-        <div class="context-empty" id="context-empty" hidden><span class="context-empty-rule" aria-hidden="true"></span><div><h2>Нет данных для этой группы</h2><p id="context-empty-copy">В кейсе переданы данные SV1.</p></div></div>
+        <div class="context-empty" id="context-empty" hidden><span class="context-empty-rule" aria-hidden="true"></span><div><h2>Нет данных для этой группы</h2><p id="context-empty-copy">У выбранного супервайзера пока нет представителей.</p></div></div>
         <section class="screen is-visible" id="screen-dashboard" data-title="Сводка супервайзера" aria-labelledby="dashboard-title">
           <div class="page-heading">
             <div><h1 id="dashboard-title">План продаж на январь и февраль 2027</h1><p class="heading-context" id="group-context">Загрузка данных ядра…</p><p class="heading-context" id="core-sync-status" role="status"></p></div>
           </div>
 
-          <div class="kpi-row" aria-label="Ключевые показатели группы SV1">
+          <div class="kpi-row" aria-label="Ключевые показатели группы">
             <article class="kpi"><h2>Текущие отгрузки</h2><p class="kpi-value"><span id="current-amount">—</span> <span>₸</span></p><p class="kpi-note"><span id="current-units">— шт</span><span class="note-divider"></span><span id="current-kg">— кг</span></p></article>
             <article class="kpi"><h2>Потенциал новых постановок</h2><p class="kpi-value positive">+<span id="new-potential">—</span> <span>₸</span></p><p class="kpi-note"><span id="new-count">— постановок</span><span class="note-divider"></span>лимит 15 на ТП</p></article>
             <article class="kpi kpi-progress"><h2>Выполнено через Telegram</h2><p class="kpi-value"><span id="completed-count">—</span> <span class="fraction">/ <span id="completed-total">—</span></span><span class="kpi-percent" id="completed-percent">—%</span></p><div class="progress-track" role="progressbar" aria-label="Выполнение постановок через Telegram" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><span id="completed-bar" style="--progress:0%"></span></div><p class="kpi-note">Новые постановки</p></article>
@@ -95,7 +96,7 @@
         </section>
 
         <section class="screen" id="screen-plan" data-title="План торгового представителя" aria-labelledby="plan-title" hidden>
-          <div class="page-heading plan-heading"><div><h1 id="plan-title">План торгового представителя</h1><p class="heading-context"><a href="#dashboard" data-open-screen="dashboard">SV1</a><span class="breadcrumb-separator">/</span><span id="rep-context">R01 Айгерим</span></p></div><div class="heading-controls"><label class="visually-hidden" for="rep-select">Торговый представитель</label><div class="select-wrap rep-select-wrap"><select id="rep-select">
+          <div class="page-heading plan-heading"><div><h1 id="plan-title">План торгового представителя</h1><p class="heading-context"><a href="#dashboard" data-open-screen="dashboard" id="plan-supervisor-link">Сводка</a><span class="breadcrumb-separator">/</span><span id="rep-context">R01 Айгерим</span></p></div><div class="heading-controls"><label class="visually-hidden" for="rep-select">Торговый представитель</label><div class="select-wrap rep-select-wrap"><select id="rep-select">
             <option value="R01" data-known="true">R01, Айгерим</option><option value="R02" data-known="true">R02, Ерлан</option><option value="R03" data-known="true">R03, Дана</option><option value="R04" data-known="true">R04, Нурлан</option><option value="R05" data-known="true">R05, Асель</option>
             <option value="R06">R06</option><option value="R07">R07</option><option value="R08">R08</option><option value="R09">R09</option><option value="R10">R10</option><option value="R11">R11</option><option value="R12">R12</option><option value="R13">R13</option><option value="R14">R14</option><option value="R15">R15</option><option value="R16">R16</option>
             <option value="R17" data-known="true">R17, Тимур</option><option value="R18">R18</option><option value="R19">R19</option><option value="R20">R20</option><option value="R21">R21</option><option value="R22">R22</option><option value="R23">R23</option><option value="R24">R24</option><option value="R25">R25</option><option value="R26">R26</option><option value="R27">R27</option><option value="R28">R28</option><option value="R29">R29</option><option value="R30">R30</option>
@@ -155,6 +156,41 @@
           </div></section>
           <section class="data-region miss-region" aria-labelledby="miss-title"><div class="region-heading"><div><h2 id="miss-title">Три самых больших промаха модели</h2><p class="region-subtitle">Пары и причины промаха в переданном описании не указаны</p></div></div><div class="missing-data-panel"><span class="missing-rule" aria-hidden="true"></span><p>Добавьте пары outlet_id × sku_id, прогноз, факт и аналитическую причину, чтобы показать разбор.</p></div></section>
         </section>
+
+        <section class="screen" id="screen-supervisors" data-title="Супервайзеры" aria-labelledby="sv-title" hidden>
+          <div class="page-heading sv-heading">
+            <div>
+              <h1 id="sv-title">Супервайзеры</h1>
+              <p class="heading-context">Состав команд: кто за какими торговыми представителями закреплён. Изменения доступны только администратору и сохраняются целиком или не сохраняются вовсе.</p>
+              <p class="heading-context sv-freshness" id="sv-freshness" role="status">Загружаем данные…</p>
+            </div>
+            <div class="sv-actions">
+              <span class="sv-admin-state" id="sv-admin-state"></span>
+              <button class="button button-secondary" type="button" id="sv-add-open"><i class="icon ph ph-user-plus" aria-hidden="true"></i><span>Добавить супервайзера</span></button>
+              <button class="button button-secondary" type="button" id="sv-import-open"><i class="icon ph ph-upload-simple" aria-hidden="true"></i><span>Импорт CSV</span></button>
+            </div>
+          </div>
+
+          <div class="sv-toolbar">
+            <label class="inline-search sv-search"><i class="icon ph ph-magnifying-glass" aria-hidden="true"></i><input id="sv-search" type="search" placeholder="ID, имя или код ТП" aria-label="Поиск супервайзера по ID, имени или коду представителя" autocomplete="off"></label>
+            <label class="visually-hidden" for="sv-status-filter">Статус</label>
+            <div class="select-wrap sv-filter-wrap"><select id="sv-status-filter"><option value="all">Все статусы</option><option value="active">Активные</option><option value="archived">В архиве</option></select><i class="icon ph ph-caret-down" aria-hidden="true"></i></div>
+            <span class="sv-count" id="sv-count" aria-live="polite"></span>
+          </div>
+
+          <div class="sv-layout">
+            <section class="data-region sv-list-region" aria-labelledby="sv-list-title">
+              <h2 class="visually-hidden" id="sv-list-title">Список супервайзеров</h2>
+              <div class="table-scroll">
+                <table class="data-table sv-table">
+                  <thead><tr><th scope="col">ID</th><th scope="col">Имя</th><th scope="col" class="num">ТП</th><th scope="col" class="num">Точек</th><th scope="col">Статус</th></tr></thead>
+                  <tbody id="sv-rows"><tr><td colspan="5">Загружаем список…</td></tr></tbody>
+                </table>
+              </div>
+            </section>
+            <section class="sv-side" id="sv-side" aria-live="polite" aria-label="Детали и действия"></section>
+          </div>
+        </section>
       </div>
     </main>
 
@@ -166,5 +202,6 @@
   <script type="module" src="./realtime.js"></script>
   <script type="module" src="./dashboard-data.js"></script>
   <script type="module" src="./core-screens.js"></script>
+  <script type="module" src="./supervisors.js"></script>
 </body>
 </html>

@@ -1,7 +1,10 @@
 // Бизнес-логика, общая для REST API и Telegram-бота.
-import { repo } from './supabase.js';
+import { MODE, repo } from './supabase.js';
+import { UserFacingError } from './errors.js';
+import { supervisorCard } from './supervisors.js';
+export { UserFacingError, humanError } from './errors.js';
 import type {
-  FieldEvent, FieldStatus, PlanItem, PlanItemView, RepSummary, Sku, SupervisorSummary,
+  FieldEvent, FieldStatus, PlanItem, PlanItemView, RecordResult, RepSummary, Sku, SupervisorSummary,
 } from './types.js';
 
 let skuCache: Map<string, Sku> | null = null;
@@ -32,8 +35,9 @@ const sum = (xs: number[]) => xs.reduce((a, b) => a + (Number(b) || 0), 0);
 
 export async function supervisorSummary(svId: string): Promise<SupervisorSummary | null> {
   const r = repo();
+  const card = await supervisorCard(svId).catch(() => null); // справочник; null — миграция не применена
   const reps = (await r.reps()).filter((x) => x.supervisor_id === svId);
-  if (!reps.length) return null;
+  if (!reps.length && !card) return null;
   const ids = reps.map((x) => x.rep_id);
   const [plan, events, report] = await Promise.all([r.planByReps(ids), r.events(ids, 500), r.report()]);
   const st = latestStatus(events);
@@ -67,6 +71,8 @@ export async function supervisorSummary(svId: string): Promise<SupervisorSummary
 
   return {
     supervisor_id: svId,
+    // справочник: имя, статус, состав (у супервайзера без ТП — пустые списки и нулевые KPI, а не 404)
+    supervisor: card,
     kpi: {
       current_amount_kzt: sum(repRows.map((x) => x.current_amount_kzt)),
       current_units: sum(repRows.map((x) => x.current_units)),
@@ -156,13 +162,21 @@ export async function search(q: string) {
   };
 }
 
-/** Записывает отметку из поля по строке плана. */
-export async function recordFieldEvent(planItemId: number, status: FieldStatus, tgUserId?: number, note?: string) {
-  const r = repo();
-  const item = await r.planItem(planItemId);
-  if (!item) throw new Error(`Строка плана ${planItemId} не найдена`);
-  return r.insertEvent({
-    plan_item_id: item.id, rep_id: item.rep_id, outlet_id: item.outlet_id, sku_id: item.sku_id,
-    status, note: note ?? null, tg_user_id: tgUserId ?? null,
-  });
+/**
+ * Записывает отметку из поля по строке плана. Права проверяет вызывающий (server.ts → access.canMark).
+ * Идемпотентно: повтор того же нажатия (callbackId) или тот же статус, что уже стоит, новую строку не создают.
+ */
+export async function recordFieldEvent(
+  planItemId: number,
+  status: FieldStatus,
+  opts: { tgUserId?: number; callbackId?: string; note?: string } = {},
+): Promise<RecordResult> {
+  if (!Number.isInteger(planItemId) || planItemId <= 0) throw new UserFacingError('Некорректный номер строки плана.', 400);
+  return repo().recordEvent(planItemId, status, { tgUserId: opts.tgUserId, callbackId: opts.callbackId, note: opts.note });
+}
+
+/** Время последнего обновления данных — для сайта и бота. */
+export async function dataStatus() {
+  const f = await repo().freshness();
+  return { mode: MODE, ...f, server_time: new Date().toISOString() };
 }

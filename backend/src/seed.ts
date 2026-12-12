@@ -1,7 +1,16 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parse } from 'csv-parse/sync';
-import { supabase } from './supabase.js';
+import { supabase as maybeSupabase } from './supabase.js';
+
+// Повторяемая заливка: все таблицы через upsert по первичному/естественному ключу — дублей не будет.
+// Ничего не удаляется. Строки плана, которых нет в новом plan.csv, помечаются is_active=false:
+// бот и сайт их не показывают, а отметки по ним остаются в истории. Вернулась в plan.csv — снова is_active=true.
+if (!maybeSupabase) {
+  console.error('Нет SUPABASE_URL и серверного ключа в backend/.env — заливать некуда.');
+  process.exit(1);
+}
+const supabase = maybeSupabase;
 
 const ROOT = path.resolve(process.cwd(), '..');
 const DATA_DIR = path.join(ROOT, 'data');
@@ -44,7 +53,8 @@ async function runInBatches<T>(
   rows: T[],
   mode: 'upsert' | 'insert',
   batchSize = 1000,
-  concurrency = 4
+  concurrency = 4,
+  onConflict?: string
 ): Promise<void> {
   const chunks: T[][] = [];
   for (let i = 0; i < rows.length; i += batchSize) {
@@ -58,7 +68,7 @@ async function runInBatches<T>(
       slice.map(async (chunk) => {
         const query =
           mode === 'upsert'
-            ? supabase.from(table).upsert(chunk as never)
+            ? supabase.from(table).upsert(chunk as never, onConflict ? { onConflict } : undefined)
             : supabase.from(table).insert(chunk as never);
         const { error } = await query;
         if (error) {
@@ -90,7 +100,25 @@ async function main() {
       returns_count: Number(returnsByRep[repId] ?? 0),
     };
   });
-  await runInBatches('reps', repsRows, 'upsert', 500, 1);
+  // Закрепления ТП ведёт администратор сайта: повторный seed не возвращает reps.supervisor_id к data/reps.csv.
+  // Новые ТП вставляются целиком, у существующих обновляются только имя и число возвратов.
+  const { data: existingReps, error: repsErr } = await supabase.from('reps').select('rep_id');
+  if (repsErr) throw new Error(`Ошибка чтения reps: ${repsErr.message}`);
+  const known = new Set((existingReps ?? []).map((r: any) => r.rep_id));
+  const newReps = repsRows.filter((r) => !known.has(r.rep_id));
+  if (newReps.length) {
+    // справочник супервайзеров (миграция 20261212230000) — до вставки ТП из-за внешнего ключа
+    const svIds = [...new Set(newReps.map((r) => r.supervisor_id))];
+    const { error: svErr } = await supabase.from('supervisors')
+      .upsert(svIds.map((id) => ({ supervisor_id: id, supervisor_name: id })), { onConflict: 'supervisor_id', ignoreDuplicates: true });
+    if (svErr && !/supervisors/.test(svErr.message)) throw new Error(`Ошибка записи supervisors: ${svErr.message}`);
+    await runInBatches('reps', newReps, 'insert', 500, 1);
+  }
+  for (const r of repsRows.filter((x) => known.has(x.rep_id))) {
+    const { error } = await supabase.from('reps').update({ rep_name: r.rep_name, returns_count: r.returns_count }).eq('rep_id', r.rep_id);
+    if (error) throw new Error(`Ошибка обновления reps ${r.rep_id}: ${error.message}`);
+  }
+  console.log(`  reps: новых ${newReps.length}, обновлено ${repsRows.length - newReps.length} (закрепления за супервайзерами не трогаются)`);
 
   // 2. skus
   const skusRaw = readCsv(path.join(DATA_DIR, 'skus.csv'));
@@ -139,11 +167,7 @@ async function main() {
   });
   await runInBatches('outlets', outletsRows, 'upsert', 500, 3);
 
-  // 4. plan_items (очищаем старую версию плана и заливаем свежую; field_events не трогаем)
-  console.log('  Очистка старых строк plan_items...');
-  const { error: delErr } = await supabase.from('plan_items').delete().neq('id', 0);
-  if (delErr) throw new Error(`Ошибка очистки plan_items: ${delErr.message}`);
-
+  // 4. plan_items — upsert по (rep_id, outlet_id, sku_id, action): id строк и связь с отметками сохраняются
   const newMetaMap = new Map<string, { prob_pass_min_pack: number; expected_value_kzt: number }>();
   for (const m of webJson.plan_new_meta ?? []) {
     newMetaMap.set(`${m.rep_id}|${m.outlet_id}|${m.sku_id}`, {
@@ -167,9 +191,29 @@ async function main() {
       reason: r.reason ?? '',
       prob_pass_min_pack: meta ? meta.prob_pass_min_pack : r.action === 'current' ? 1 : 0,
       expected_value_kzt: meta ? meta.expected_value_kzt : toNum(r.amount_kzt),
+      is_active: true,
+      updated_at: new Date().toISOString(),
     };
   });
-  await runInBatches('plan_items', planRows, 'insert', 1000, 4);
+  await runInBatches('plan_items', planRows, 'upsert', 1000, 4, 'rep_id,outlet_id,sku_id,action');
+
+  // Устаревшие строки плана → is_active=false (не удаляем: история отметок сохраняется)
+  const fresh = new Set(planRows.map((r) => `${r.rep_id}|${r.outlet_id}|${r.sku_id}|${r.action}`));
+  const stale: number[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from('plan_items').select('id, rep_id, outlet_id, sku_id, action')
+      .eq('is_active', true).order('id').range(from, from + 999);
+    if (error) throw new Error(`Ошибка чтения plan_items: ${error.message}`);
+    for (const r of data ?? []) if (!fresh.has(`${r.rep_id}|${r.outlet_id}|${r.sku_id}|${r.action}`)) stale.push(r.id);
+    if (!data || data.length < 1000) break;
+  }
+  for (let i = 0; i < stale.length; i += 500) {
+    const { error } = await supabase
+      .from('plan_items').update({ is_active: false, updated_at: new Date().toISOString() }).in('id', stale.slice(i, i + 500));
+    if (error) throw new Error(`Ошибка пометки устаревших plan_items: ${error.message}`);
+  }
+  console.log(`  plan_items: актуальных ${planRows.length}, помечено неактивными ${stale.length} (история отметок сохранена)`);
 
   // 5. outlet_sku_categories (120 000 строк)
   const catRaw = readCsv(path.join(SUB_DIR, 'categories.csv'));

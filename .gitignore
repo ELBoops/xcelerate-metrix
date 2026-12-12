@@ -29,3 +29,5 @@ backend/metrix-backend@1.0.0
 .env
 .env.*
 !.env.example
+# Local bot state (Telegram → rep links in local mode)
+backend/.local/

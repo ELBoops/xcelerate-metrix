@@ -55,6 +55,8 @@ export interface PlanItem {
   prob_pass_min_pack: number | null;
   expected_value_kzt: number | null;
   reason: string | null;
+  /** false — строки нет в последнем plan.csv: не показывается, история отметок сохраняется. */
+  is_active?: boolean;
 }
 
 export interface PlanItemView extends PlanItem {
@@ -64,7 +66,7 @@ export interface PlanItemView extends PlanItem {
 }
 
 export interface FieldEvent {
-  id: number;
+  id: string | number;            // uuid в Supabase, число в локальном режиме
   plan_item_id: number | null;
   rep_id: string;
   outlet_id: string;
@@ -74,7 +76,11 @@ export interface FieldEvent {
   created_at: string;
 }
 
-export type NewFieldEvent = Omit<FieldEvent, 'id' | 'created_at'> & { tg_user_id?: number | null };
+/** Результат записи отметки: duplicate=true — такая отметка уже была, новая строка не создана. */
+export interface RecordResult {
+  event: FieldEvent;
+  duplicate: boolean;
+}
 
 export interface OutletCategory {
   outlet_id: string;
@@ -101,6 +107,11 @@ export interface RepSummary {
 
 export interface SupervisorSummary {
   supervisor_id: string;
+  supervisor: {
+    supervisor_id: string; supervisor_name: string; status: 'active' | 'archived';
+    created_at: string | null; updated_at: string | null;
+    reps: { rep_id: string; rep_name: string; supervisor_id: string; outlets_count: number }[];
+  } | null;
   kpi: {
     current_amount_kzt: number;
     current_units: number;
