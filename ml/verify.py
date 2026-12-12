@@ -23,10 +23,33 @@ def sha256(path: Path) -> str:
 
 
 def main() -> None:
+    required_inputs = [
+        DATA / name
+        for name in (
+            "outlets.csv",
+            "skus.csv",
+            "reps.csv",
+            "shipments.csv",
+            "val_pairs.csv",
+            "test_pairs.csv",
+        )
+    ]
+    required_outputs = [SUB / "categories.csv", SUB / "forecast.csv", SUB / "plan.csv", WEB]
+    invalid_files = [
+        path
+        for path in required_inputs + required_outputs
+        if not path.is_file() or path.stat().st_size == 0
+    ]
+    if invalid_files:
+        details = "\n".join(f"  - {path}" for path in invalid_files)
+        raise SystemExit(
+            "Проверка невозможна: найдены отсутствующие или пустые входные/выходные файлы:\n"
+            f"{details}\nЗаполните входные CSV в data, выполните `python ml/run.py`, "
+            "затем повторите `python ml/verify.py`."
+        )
+
     print("=== 1. НАЛИЧИЕ ФАЙЛОВ И ХЕШИ (для проверки воспроизводимости) ===")
-    required = [SUB / "categories.csv", SUB / "forecast.csv", SUB / "plan.csv", WEB]
-    for p in required:
-        assert p.exists(), f"FAIL: отсутствует файл {p}"
+    for p in required_outputs:
         size_mb = p.stat().st_size / (1024 * 1024)
         print(f"  OK  {str(p):28s} | {size_mb:6.2f} MB | sha256={sha256(p)}")
 

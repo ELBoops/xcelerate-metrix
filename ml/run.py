@@ -46,6 +46,14 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATA = PROJECT_ROOT / "data"
 OUT_SUBMISSION = PROJECT_ROOT / "submission"
 OUT_WEB = PROJECT_ROOT / "ml" / "export_web.json"
+REQUIRED_DATA_FILES = (
+    "outlets.csv",
+    "skus.csv",
+    "reps.csv",
+    "shipments.csv",
+    "val_pairs.csv",
+    "test_pairs.csv",
+)
 SEED = 42
 
 # Гиперпараметры и бизнес-пороги (подстраиваются на валидации)
@@ -1162,6 +1170,18 @@ def export_web_json(
 
 def main() -> None:
     t0 = time.time()
+    invalid_files = [
+        DATA / name
+        for name in REQUIRED_DATA_FILES
+        if not (DATA / name).is_file() or (DATA / name).stat().st_size == 0
+    ]
+    if invalid_files:
+        details = "\n".join(f"  - {path}" for path in invalid_files)
+        raise SystemExit(
+            "Не удалось запустить ML: входные CSV отсутствуют или пусты:\n"
+            f"{details}\nЗаполните эти файлы реальными данными в папке data и запустите снова."
+        )
+
     OUT_SUBMISSION.mkdir(parents=True, exist_ok=True)
     print(f"[0/6] Загрузка данных из {DATA.resolve()} (seed={SEED}, LightGBM={HAS_LGB})...")
 
