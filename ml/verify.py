@@ -128,7 +128,7 @@ def main() -> None:
 
     print("\n=== 6. ПРИМЕРЫ 5 НОВЫХ ПОСТАНОВОК (глазами ТП) ===")
     for row in new_df.head(5).itertuples(index=False):
-        print(f"  [{row.rep_id}] {row.outlet_id} x {row.sku_id}: {row.units} шт | {row.amount_kzt:,.0f} ₸ | {row.reason}")
+        print(f"  [{row.rep_id}] {row.outlet_id} x {row.sku_id}: {row.units} шт | {row.amount_kzt:,.0f} KZT | {row.reason}")
 
     print("\nВСЕ БАЗОВЫЕ ПРОВЕРКИ ПРОЙДЕНЫ.")
 
