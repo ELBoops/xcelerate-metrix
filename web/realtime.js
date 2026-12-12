@@ -59,7 +59,7 @@ if (!config?.url || !config?.publishableKey || config.publishableKey.includes('r
       item.append(time, body, badge);
       feed.append(item);
     }
-    if (emptyNote) emptyNote.textContent = 'Показаны последние отметки из @mxceleratebot.';
+    if (emptyNote) emptyNote.textContent = 'Показаны последние отметки из @mytmetrixbot.';
   }
 
   async function refreshEvents() {

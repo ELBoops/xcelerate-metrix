@@ -236,6 +236,56 @@ try {
     ok('Администратор: план, точка и отметка любого ТП; сводка команды; лента отметок с названиями, без служебных полей; без выбора ТП → 409');
   }
 
+  // ------------------------------------------------------------ паритет с сайтом
+  {
+    // полный план: три части и сводка, как на сайте
+    const plan = (await call(USER, '/plan')).body;
+    assert.ok(plan.summary.outlets > 0 && plan.summary.new_count === plan.items.length);
+    assert.equal(plan.current.length, plan.summary.current_count);
+    assert.equal(plan.do_not_sell.length, plan.summary.dns_count);
+    assert.ok(plan.current.length > 0 && plan.current.every((p: any) => p.sku_name && p.amount_kzt >= 0));
+    assert.ok(plan.do_not_sell.every((p: any) => 'reason' in p));
+
+    // карточка точки: профиль покупок, калибровка, двойники, все товары с категориями
+    const card = (await call(USER, `/outlets/${repItems[0].outlet_id}`)).body;
+    assert.ok(typeof card.outlet.basket_shares === 'object' && 'calibration_weight' in card.outlet);
+    assert.ok(card.skus.length >= 30, `ожидались SKU точки, пришло ${card.skus.length}`);
+    assert.ok(card.skus.some((r: any) => r.action === 'new' && r.plan_item_id));
+    assert.ok(card.skus.every((r: any) => r.category !== undefined && r.sku_name));
+    assert.ok(Array.isArray(card.similar) && card.similar.every((t: any) => t.can_open === false));
+    const adminCard = (await call(ADMIN, `/outlets/${repItems[0].outlet_id}?rep=R05`)).body;
+    assert.ok(adminCard.similar.every((t: any) => t.can_open === true));
+
+    // анализ модели: только подтверждённым
+    const model = await call(USER, '/model');
+    assert.equal(model.status, 200);
+    assert.ok(model.body.groups.length >= 5 && model.body.groups.every((g: any) => g.fold_error > 0 && g.baseline > 0));
+    assert.ok(model.body.fold_error > 0 && model.body.top_errors.length >= 1);
+    assert.equal((await call(123_456_789, '/model')).status, 403);
+
+    // поиск: своя точка находится, чужая — нет; товар — в своём плане; ТП ищет только администратор
+    const code = repItems[0].outlet_id.slice(1);
+    const own = (await call(USER, `/search?q=${code}`)).body;
+    assert.ok(own.outlets.some((o: any) => o.outlet_id === repItems[0].outlet_id));
+    const other = (await call(USER, `/search?q=${foreignOutlet.outlet_id.slice(1)}`)).body;
+    assert.ok(!other.outlets.some((o: any) => o.outlet_id === foreignOutlet.outlet_id));
+    const sku = (await call(USER, `/search?q=${encodeURIComponent(repItems[0].sku_id)}`)).body;
+    assert.ok(sku.items.length >= 1 && sku.items.every((i: any) => i.sku_id === repItems[0].sku_id));
+    assert.equal((await call(USER, '/search?q=R06')).body.reps.length, 0);
+    assert.ok((await call(ADMIN, '/search?q=R06&rep=R05')).body.reps.some((r: any) => r.rep_id === 'R06'));
+    assert.ok((await call(ADMIN, `/search?q=${foreignOutlet.outlet_id.slice(1)}&rep=R05`)).body.outlets.some((o: any) => o.outlet_id === foreignOutlet.outlet_id));
+
+    // сводка команды: показатели сайта (точки, min_pack, возвраты)
+    const sv = (await repo().reps()).find((r) => r.rep_id === 'R05')!.supervisor_id;
+    const team = (await call(ADMIN, `/admin/team/${sv}`)).body;
+    const r5 = team.reps.find((r: any) => r.rep_id === 'R05');
+    assert.ok(r5.outlets > 0 && 'avg_prob_pass' in r5 && 'returns_docs' in r5);
+    assert.ok(team.kpi.current_amount_kzt > 0 && team.kpi.dns_count >= 0);
+    const evSv = (await call(ADMIN, `/admin/events?sv=${sv}`)).body;
+    assert.ok(evSv.length >= 1 && evSv.every((e: any) => team.reps.some((r: any) => r.rep_id === e.rep_id)));
+    ok('Как на сайте: полный план (рекомендовать / уже продаются / не предлагать), карточка точки с профилем, калибровкой, двойниками и всеми SKU, анализ модели (только подтверждённым), поиск без чужих точек, сводка команды');
+  }
+
   // ------------------------------------------------------------ жёсткая привязка
   {
     const me = (await call(MAPPED, '/me')).body;

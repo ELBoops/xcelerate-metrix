@@ -228,14 +228,16 @@ SQL-функции проверяются на локальном PostgreSQL (с
 |---|---|---|---|
 | `GET /tma/me` | все | — | `{ user, is_admin, rep_id, locked, request: {status, requested_rep_id} \| null, admins_configured, reps[], pending_count? }` |
 | `POST /tma/request` | не админ | `{ rep_id }` | `201 { request, admins_notified }` · `400` · `403` (REP_MAP) · `409` уже подтверждён · `503` нет администраторов |
-| `GET /tma/plan` | ТП / админ `?rep=` | — | `{ rep, done, touched, items[] }` — новые постановки по убыванию EV |
+| `GET /tma/plan` | ТП / админ `?rep=` | — | `{ rep, done, touched, summary: {outlets, new_count, potential_kzt, current_count, current_amount_kzt, current_kg, dns_count}, items[] (новые по убыванию EV), current[], do_not_sell[] }` |
 | `GET /tma/outlets` | ТП / админ | — | `{ rep_id, outlets: [{ outlet_id, type, district, total, touched, done }] }` |
-| `GET /tma/outlets/:id` | ТП / админ | `O0016`, `о16` | карточка: `outlet, is_new, foreign, traffic_profile, new[], current[] (12), current_total, do_not_sell[]`; чужая → `403` |
+| `GET /tma/outlets/:id` | ТП / админ | `O0016`, `о16`, `16` | карточка как на сайте: `outlet` (с `basket_shares`, `calibration_weight`, заказами, SKU, датой открытия), `is_new, foreign, traffic_profile, similar[] (can_open — только админ), new[], skus[]` (все SKU: категория, решение ядра, статус, прогноз, причина); чужая → `403` |
 | `GET /tma/items/:id` | ТП / админ | — | `{ item, outlet, history[] }`; чужая → `403`; устарела → `404` |
 | `POST /tma/items/:id/events` | ТП / админ | `{ status, key }`, key — uuid нажатия | `201` · `200 duplicate` · `400` · `403` · `409` устарела |
+| `GET /tma/model` | админ или подтверждённый ТП | — | анализ модели как на сайте: `engine, fold_error, wape, baseline_fold_error, n_pairs, groups[] (с baseline), stability, categories, clean, seasonality, top_errors[]`; без подтверждения → `403` |
+| `GET /tma/search` | ТП / админ | `q`, `rep` | `{ rep_id, reps[] (только админ), outlets[] (ТП — только свои), items[] (товар в плане ТП) }` |
 | `GET /tma/admin/supervisors` | админ | — | `[{ supervisor_id, supervisor_name, reps_count }]` |
-| `GET /tma/admin/team/:svId` | админ | — | `{ supervisor_id, supervisor_name, kpi, reps[] }` |
-| `GET /tma/admin/events` | админ | `limit` ≤ 200, `rep` | отметки с `rep_name`, `sku_name`, новые сверху |
+| `GET /tma/admin/team/:svId` | админ | — | `{ supervisor_id, supervisor_name, kpi, reps[] }`, у ТП: `outlets, new_count, new_done, new_touched, new_ev_kzt, avg_prob_pass, returns_docs, returns_flag` |
+| `GET /tma/admin/events` | админ | `limit` ≤ 200, `rep`, `sv` | отметки с `rep_name`, `sku_name`, новые сверху |
 | `GET /tma/admin/requests` | админ | — | заявки `pending` |
 | `POST /tma/admin/requests/:tgId` | админ | `{ approve: true \| false }` | `200` · `409` уже обработана; пользователю уходит сообщение от бота |
 
@@ -243,4 +245,4 @@ SQL-функции проверяются на локальном PostgreSQL (с
 
 `TMA_URL` (https, в `backend/.env`) — бот ставит кнопку меню «Приложение» и включает `/app`.
 
-`npm run test:miniapp` — 12 проверок в изолированном локальном режиме: подпись, срок и подмена `initData`; заявка → уведомление → подтверждение; доступ к чужому ТП, точке и строке; подмена `tg_user_id` в теле; идемпотентность отметок; разделы администратора; `TELEGRAM_REP_MAP`; `/app`; раздача `/tma/` с CSP и отсутствие ключей в браузерном коде.
+`npm run test:miniapp` — 13 проверок в изолированном локальном режиме: подпись, срок и подмена `initData`; заявка → уведомление → подтверждение; доступ к чужому ТП, точке и строке; подмена `tg_user_id` в теле; идемпотентность отметок; разделы администратора; `TELEGRAM_REP_MAP`; `/app`; раздача `/tma/` с CSP и отсутствие ключей в браузерном коде; паритет с сайтом (полный план, карточка точки, анализ модели, поиск без чужих точек, сводка команды).
