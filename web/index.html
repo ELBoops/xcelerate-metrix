@@ -22,24 +22,20 @@
       <label class="field-label" for="supervisor-select">Супервайзер</label>
       <div class="select-wrap supervisor-wrap">
         <select id="supervisor-select" aria-label="Выбрать супервайзера">
-          <option>SV1 / 6 ТП / 600 точек</option>
-          <option>SV2</option>
-          <option>SV3</option>
-          <option>SV4</option>
-          <option>SV5</option>
+          <option value="SV1">SV1</option>
         </select>
         <i class="icon ph ph-caret-down" aria-hidden="true"></i>
       </div>
 
       <nav class="primary-nav" aria-label="Разделы аналитики">
         <button class="nav-item is-active" type="button" data-screen="dashboard" aria-current="page"><i class="icon ph ph-squares-four" aria-hidden="true"></i><span>Сводка супервайзера</span></button>
-        <button class="nav-item" type="button" data-screen="plan"><i class="icon ph ph-list-bullets" aria-hidden="true"></i><span>План ТП</span></button>
+        <button class="nav-item" type="button" data-screen="plan"><i class="icon ph ph-list-bullets" aria-hidden="true"></i><span>План представителя</span></button>
         <button class="nav-item" type="button" data-screen="outlet"><i class="icon ph ph-storefront" aria-hidden="true"></i><span>Карточка точки</span></button>
         <button class="nav-item" type="button" data-screen="model"><i class="icon ph ph-chart-bar" aria-hidden="true"></i><span>Анализ модели</span></button>
       </nav>
 
       <div class="sidebar-bottom">
-        <div class="connection-line"><span class="live-indicator" aria-hidden="true"></span><span>Telegram-бот подключён</span></div>
+        <div class="connection-line"><span class="live-indicator" aria-hidden="true"></span><span id="connection-status">Демо-режим</span></div>
       </div>
     </aside>
 
@@ -52,13 +48,13 @@
           <span id="breadcrumb-current">Сводка супервайзера</span>
         </div>
         <div class="topbar-actions">
-          <label class="search-box" for="global-search">
-            <i class="icon ph ph-magnifying-glass" aria-hidden="true"></i>
-            <input id="global-search" type="search" placeholder="Поиск O0016, R01, S19…" autocomplete="off">
+            <label class="search-box" for="global-search">
+              <i class="icon ph ph-magnifying-glass" aria-hidden="true"></i>
+            <input id="global-search" type="search" placeholder="Точка 00047, ТП R01, товар S19" aria-label="Поиск по точке, представителю или товару" title="Введите запрос и нажмите Enter" autocomplete="off">
             <kbd>⌘ K</kbd>
           </label>
-          <button class="button button-secondary export-button" id="export-csv" type="button"><i class="icon ph ph-download-simple" aria-hidden="true"></i><span>Экспорт CSV</span></button>
-          <button class="button button-secondary phone-open-button" id="phone-open" type="button" aria-expanded="false" aria-controls="phone-dock"><img class="telegram-logo" src="./assets/telegram-logo.svg" alt=""><span>Telegram</span></button>
+          <button class="button button-secondary export-button" id="export-csv" type="button" aria-label="Экспортировать текущую таблицу в CSV"><i class="icon ph ph-download-simple" aria-hidden="true"></i><span>Экспорт CSV</span></button>
+          <a class="button button-secondary telegram-link" href="https://t.me/mxceleratebot" target="_blank" rel="noopener noreferrer" aria-label="Открыть Telegram-бота @mxceleratebot"><img class="telegram-logo" src="./assets/telegram-logo.svg" alt=""><span>Telegram</span></a>
         </div>
       </header>
 
@@ -66,44 +62,34 @@
         <div class="context-empty" id="context-empty" hidden><span class="context-empty-rule" aria-hidden="true"></span><div><h2>Нет данных для этой группы</h2><p id="context-empty-copy">В кейсе переданы данные SV1.</p></div></div>
         <section class="screen is-visible" id="screen-dashboard" data-title="Сводка супервайзера" aria-labelledby="dashboard-title">
           <div class="page-heading">
-            <div><h1 id="dashboard-title">План продаж на январь и февраль 2027</h1><p class="heading-context">Группа SV1 <span class="context-divider"></span> 6 торговых представителей <span class="context-divider"></span> 600 точек</p></div>
+            <div><h1 id="dashboard-title">План продаж на январь и февраль 2027</h1><p class="heading-context" id="group-context">Загрузка данных ядра…</p><p class="heading-context" id="core-sync-status" role="status"></p></div>
           </div>
 
           <div class="kpi-row" aria-label="Ключевые показатели группы SV1">
-            <article class="kpi"><h2>Текущие отгрузки</h2><p class="kpi-value">18 420 000 <span>₸</span></p><p class="kpi-note">41 250 шт <span class="note-divider"></span> 8 940 кг</p></article>
-            <article class="kpi"><h2>Потенциал новых постановок</h2><p class="kpi-value positive">+3 140 000 <span>₸</span></p><p class="kpi-note">90 постановок <span class="note-divider"></span> лимит 15 на ТП</p></article>
-            <article class="kpi kpi-progress"><h2>Выполнено через Telegram</h2><p class="kpi-value">34 <span class="fraction">/ 90</span><span class="kpi-percent">38%</span></p><div class="progress-track" role="progressbar" aria-label="Выполнение постановок через Telegram" aria-valuenow="38" aria-valuemin="0" aria-valuemax="100"><span style="--progress:38%"></span></div><p class="kpi-note">Новые постановки</p></article>
-            <article class="kpi"><h2>Стоп-лист</h2><p class="kpi-value">412 <span>пар</span></p><p class="kpi-note">184 зависли после первой отгрузки</p></article>
+            <article class="kpi"><h2>Текущие отгрузки</h2><p class="kpi-value"><span id="current-amount">—</span> <span>₸</span></p><p class="kpi-note"><span id="current-units">— шт</span><span class="note-divider"></span><span id="current-kg">— кг</span></p></article>
+            <article class="kpi"><h2>Потенциал новых постановок</h2><p class="kpi-value positive">+<span id="new-potential">—</span> <span>₸</span></p><p class="kpi-note"><span id="new-count">— постановок</span><span class="note-divider"></span>лимит 15 на ТП</p></article>
+            <article class="kpi kpi-progress"><h2>Выполнено через Telegram</h2><p class="kpi-value"><span id="completed-count">—</span> <span class="fraction">/ <span id="completed-total">—</span></span><span class="kpi-percent" id="completed-percent">—%</span></p><div class="progress-track" role="progressbar" aria-label="Выполнение постановок через Telegram" aria-valuenow="0" aria-valuemin="0" aria-valuemax="100"><span id="completed-bar" style="--progress:0%"></span></div><p class="kpi-note">Новые постановки</p></article>
+            <article class="kpi"><h2>Не предлагать</h2><p class="kpi-value"><span id="stop-count">—</span> <span>пар</span></p><p class="kpi-note">По актуальному плану ядра</p></article>
           </div>
 
           <div class="dashboard-grid">
             <section class="data-region team-region" aria-labelledby="team-title">
-              <div class="region-heading"><div><h2 id="team-title">Команда торговых представителей</h2><p class="region-subtitle">План группы SV1</p></div><button class="text-button" type="button" data-open-screen="plan">Открыть план<i class="icon ph ph-arrow-up-right" aria-hidden="true"></i></button></div>
+              <div class="region-heading"><div><h2 id="team-title">Команда торговых представителей</h2><p class="region-subtitle" id="team-subtitle">План группы</p></div><button class="text-button" type="button" data-open-screen="plan">Открыть план<i class="icon ph ph-arrow-up-right" aria-hidden="true"></i></button></div>
               <div class="table-scroll">
                 <table class="data-table team-table">
-                  <thead><tr><th scope="col">Торговый представитель</th><th scope="col" class="num">Точек</th><th scope="col">Новые</th><th scope="col" class="num">Прирост, ₸</th><th scope="col" class="num">Шанс окупить, %</th><th scope="col" class="num">Возвраты за год</th></tr></thead>
-                  <tbody>
-                    <tr tabindex="0" data-rep="R01"><th scope="row"><span class="rep-code">R01</span><span>Айгерим</span></th><td class="num">100</td><td><span class="mini-progress"><span>7/15</span><i style="--progress:47%"></i></span></td><td class="num">н/д</td><td class="num">н/д</td><td class="num">н/д</td></tr>
-                    <tr tabindex="0" data-rep="R02"><th scope="row"><span class="rep-code">R02</span><span>Ерлан</span></th><td class="num">100</td><td><span class="mini-progress"><span>5/15</span><i style="--progress:33%"></i></span></td><td class="num">н/д</td><td class="num">н/д</td><td class="num">н/д</td></tr>
-                    <tr tabindex="0" data-rep="R03"><th scope="row"><span class="rep-code">R03</span><span>Дана</span></th><td class="num">100</td><td class="num">н/д</td><td class="num">н/д</td><td class="num">н/д</td><td class="num">н/д</td></tr>
-                    <tr tabindex="0" data-rep="R04"><th scope="row"><span class="rep-code">R04</span><span>Нурлан</span></th><td class="num">100</td><td class="num">н/д</td><td class="num">н/д</td><td class="num">н/д</td><td class="num">н/д</td></tr>
-                    <tr tabindex="0" data-rep="R05"><th scope="row"><span class="rep-code">R05</span><span>Асель</span></th><td class="num">100</td><td class="num">н/д</td><td class="num">н/д</td><td class="num">н/д</td><td class="num">н/д</td></tr>
-                    <tr tabindex="0" data-rep="R17"><th scope="row"><span class="rep-code">R17</span><span>Тимур</span></th><td class="num">100</td><td class="num">н/д</td><td class="num">н/д</td><td class="num">н/д</td><td class="num"><span class="risk-value">121</span><span class="risk-label">Риск</span></td></tr>
-                  </tbody>
+                  <thead><tr><th scope="col">Торговый представитель</th><th scope="col" class="num">Точек</th><th scope="col">Новые</th><th scope="col" class="num">Выгода, ₸</th><th scope="col" class="num">Продаст min_pack</th><th scope="col" class="num">Возвраты за год</th></tr></thead>
+                  <tbody id="team-rows"><tr><td colspan="6">Подключаем данные Supabase…</td></tr></tbody>
                 </table>
               </div>
-              <p class="table-footnote">Среднее по сети: 74 возврата в год.</p>
+              <p class="table-footnote" id="team-footnote">Данные загружаются из ядра.</p>
             </section>
 
             <section class="data-region feed-region" aria-labelledby="feed-title">
               <div class="region-heading feed-heading"><div><h2 id="feed-title">Отметки из поля</h2><p class="region-subtitle"><span class="live-indicator" aria-hidden="true"></span>Telegram Realtime</p></div></div>
               <div class="filter-tabs" role="group" aria-label="Фильтр отметок"><button class="filter-tab is-selected" type="button" data-feed-filter="all" aria-pressed="true">Все</button><button class="filter-tab" type="button" data-feed-filter="placed" aria-pressed="false">Поставил</button><button class="filter-tab" type="button" data-feed-filter="refused" aria-pressed="false">Отказы</button></div>
-              <ul class="event-list" id="event-list">
-                <li class="event-item" data-kind="placed"><time>14:52</time><span class="event-body"><span><b>R01</b> <b>O0142</b></span><span><b>S19</b> Энергетик 0,45 л</span></span><span class="event-status status-placed">Поставил</span></li>
-                <li class="event-item" data-kind="refused"><time>14:47</time><span class="event-body"><span><b>R03</b> <b>O0891</b></span><span><b>S24</b> Сок детский 0,2 л</span></span><span class="event-status status-refused">Нет места</span></li>
-              </ul>
-              <p class="table-footnote">Показаны две отметки, приведённые в описании кейса.</p>
-              <div class="refusal-summary"><h3>Причины отказов</h3><div class="reason-row"><span>Нет места</span><div class="reason-track"><i style="--share:54%"></i></div><b class="num">54%</b></div><div class="reason-row"><span>Цена</span><div class="reason-track"><i style="--share:31%"></i></div><b class="num">31%</b></div><div class="reason-row"><span>Перенос визита</span><div class="reason-track"><i style="--share:15%"></i></div><b class="num">15%</b></div></div>
+              <ul class="event-list" id="event-list"><li class="event-item"><span>Загружаем отметки из Supabase…</span></li></ul>
+              <p class="table-footnote" id="events-footnote">События загружаются из Telegram.</p>
+              <div class="refusal-summary"><h3>Причины отказов</h3><div class="reason-row"><span>Нет места</span><div class="reason-track"><i id="refused-space-bar" style="--share:0%"></i></div><b class="num" id="refused-space-share">0%</b></div><div class="reason-row"><span>Цена</span><div class="reason-track"><i id="refused-price-bar" style="--share:0%"></i></div><b class="num" id="refused-price-share">0%</b></div><div class="reason-row"><span>Перенос визита</span><div class="reason-track"><i id="revisit-bar" style="--share:0%"></i></div><b class="num" id="revisit-share">0%</b></div></div>
             </section>
           </div>
         </section>
@@ -114,36 +100,32 @@
             <option value="R06">R06</option><option value="R07">R07</option><option value="R08">R08</option><option value="R09">R09</option><option value="R10">R10</option><option value="R11">R11</option><option value="R12">R12</option><option value="R13">R13</option><option value="R14">R14</option><option value="R15">R15</option><option value="R16">R16</option>
             <option value="R17" data-known="true">R17, Тимур</option><option value="R18">R18</option><option value="R19">R19</option><option value="R20">R20</option><option value="R21">R21</option><option value="R22">R22</option><option value="R23">R23</option><option value="R24">R24</option><option value="R25">R25</option><option value="R26">R26</option><option value="R27">R27</option><option value="R28">R28</option><option value="R29">R29</option><option value="R30">R30</option>
           </select><i class="icon ph ph-caret-down" aria-hidden="true"></i></div></div></div>
-          <div class="rep-summary" id="rep-summary"><span><b class="num">100</b> точек</span><span><b class="num">15</b> новых постановок</span><span><b class="num">+542 000 ₸</b> прирост</span><span><b class="num">418 кг</b></span></div>
+          <div class="rep-summary" id="rep-summary"><span><b class="num" id="rep-outlets">—</b> точек</span><span><b class="num" id="rep-new-count">—</b> новых постановок</span><span><b class="num" id="rep-new-potential">— ₸</b> потенциал</span><span><b class="num" id="rep-current-kg">— кг</b></span></div>
           <div class="empty-state rep-empty" id="rep-empty" hidden><h2>Построчный план не передан</h2><p id="rep-empty-copy">В кейсе есть только сводные показатели R01.</p></div>
-          <div class="tab-bar" role="tablist" aria-label="Состав плана"><button class="plan-tab is-active" type="button" role="tab" id="tab-new" aria-selected="true" aria-controls="panel-new" tabindex="0" data-plan-tab="new">Новые постановки <span>15</span></button><button class="plan-tab" type="button" role="tab" id="tab-current" aria-selected="false" aria-controls="panel-current" tabindex="-1" data-plan-tab="current">Текущие <span>1 580</span></button><button class="plan-tab" type="button" role="tab" id="tab-stop" aria-selected="false" aria-controls="panel-stop" tabindex="-1" data-plan-tab="stop">Сюда не продавать <span>68</span></button></div>
+          <p id="plan-data-status" class="table-footnote" role="status">Загружаем план из ядра…</p>
+          <div class="tab-bar" role="tablist" aria-label="Состав плана"><button class="plan-tab is-active" type="button" role="tab" id="tab-new" aria-selected="true" aria-controls="panel-new" tabindex="0" data-plan-tab="new">Рекомендовать <span id="tab-new-count">—</span></button><button class="plan-tab" type="button" role="tab" id="tab-current" aria-selected="false" aria-controls="panel-current" tabindex="-1" data-plan-tab="current">Уже продаются <span id="tab-current-count">—</span></button><button class="plan-tab" type="button" role="tab" id="tab-stop" aria-selected="false" aria-controls="panel-stop" tabindex="-1" data-plan-tab="stop">Не предлагать <span id="tab-stop-count">—</span></button></div>
           <div class="tab-panel" id="panel-new" role="tabpanel" aria-labelledby="tab-new">
-            <div class="region-heading table-title"><div><h2>Топ-15 новых постановок</h2><p class="region-subtitle">Ранжирование по чистой ожидаемой выгоде EV с учётом min_pack</p></div></div>
-            <div class="table-scroll plan-table-scroll"><table class="data-table plan-table"><thead><tr><th scope="col" class="num">№</th><th scope="col">Точка</th><th scope="col">Товар</th><th scope="col" class="num">Прогноз</th><th scope="col" class="num">Чистая выгода EV</th><th scope="col">Окупаемость min_pack за 2 мес.</th><th scope="col">Причина для ТП</th><th scope="col">Telegram</th></tr></thead><tbody>
-              <tr><td class="num">1</td><th scope="row"><button class="table-link" type="button" data-phone-open="true" aria-label="Открыть Telegram-рекомендацию для O0016">O0016</button><small>АЗС, Р04</small></th><td><b>S19</b> Энергетик 0,45 л<small>min_pack 12 шт</small></td><td class="num">44 шт/мес.<small>20,7 кг</small></td><td class="num">28 600 ₸</td><td><span class="chance"><i style="--chance:88%"></i></span><b class="num">88%</b></td><td>АЗС с высоким импульсом: активно берёт колу 0,5 л и батончики, аналоги дают 44 шт/мес.</td><td><span class="event-status status-pending">Ожидает</span></td></tr>
-            </tbody></table></div>
-            <p class="table-footnote">Показана одна описанная в кейсе пара. Остальные строки плана здесь не раскрыты.</p>
+            <div class="region-heading table-title"><div><h2>Новые рекомендации</h2><p class="region-subtitle">До 15 на представителя · сортировка по ожидаемой выгоде</p></div></div>
+            <div class="table-scroll plan-table-scroll"><table class="data-table plan-table"><thead><tr><th scope="col" class="num">№</th><th scope="col">Точка</th><th scope="col">Товар</th><th scope="col" class="num">Прогноз в месяц</th><th scope="col" class="num">Выгода, ₸</th><th scope="col">Вероятность продать min_pack</th><th scope="col">Почему рекомендуем</th><th scope="col">Статус</th></tr></thead><tbody id="plan-new-rows"><tr><td colspan="8">Загружаем рекомендации…</td></tr></tbody></table></div>
+            <p class="table-footnote" id="plan-new-footnote">Рекомендации загружаются из ядра.</p>
           </div>
-          <div class="tab-panel" id="panel-current" role="tabpanel" aria-labelledby="tab-current" hidden><div class="empty-state"><h2>Текущие пары</h2><p>Сводное число есть в кейсе. Построчные данные не переданы.</p></div></div>
-          <div class="tab-panel" id="panel-stop" role="tabpanel" aria-labelledby="tab-stop" hidden>
-            <div class="region-heading table-title"><div><h2>Правила стоп-листа</h2><p class="region-subtitle">Два независимых условия вместо общего порога</p></div></div>
-            <div class="stop-rules"><article><div><h3>Зависло после первой отгрузки</h3><p>Нет повторного заказа более 60 дней.</p></div><span class="rule-count num">41</span><span class="rule-mark mark-risk">Более 60 дней</span></article><article><div><h3>Нарушен личный ритм заказов</h3><p>Интервал превышает привычный ритм точки.</p></div><span class="rule-count num">27</span><span class="rule-mark mark-warn">Более 2,5×</span></article></div>
-          </div>
+          <div class="tab-panel" id="panel-current" role="tabpanel" aria-labelledby="tab-current" hidden><div class="table-scroll"><table class="data-table plan-table"><thead><tr><th>Точка</th><th>Товар</th><th class="num">Прогноз, шт/мес.</th><th class="num">Сумма, ₸</th><th class="num">Вес, кг</th><th>Статус</th></tr></thead><tbody id="plan-current-rows"><tr><td colspan="6">Загружаем текущий план…</td></tr></tbody></table></div><div id="plan-current-pages" class="table-footnote"></div></div>
+          <div class="tab-panel" id="panel-stop" role="tabpanel" aria-labelledby="tab-stop" hidden><div class="table-scroll"><table class="data-table plan-table"><thead><tr><th>Точка</th><th>Товар</th><th>Причина не продавать</th><th>Категория</th></tr></thead><tbody id="plan-stop-rows"><tr><td colspan="4">Загружаем стоп-лист…</td></tr></tbody></table></div></div>
         </section>
 
         <section class="screen" id="screen-outlet" data-title="Карточка точки" aria-labelledby="outlet-title" hidden>
           <div class="page-heading outlet-heading"><div><h1 id="outlet-title"><span class="num">O2741</span>, Магазин у дома</h1><p class="heading-context">Район Р07 <span class="context-divider"></span> Город <span class="context-divider"></span> 54 м² <span class="context-divider"></span> 1 касса <span class="context-divider"></span> ТП R01 Айгерим</p><p class="heading-context">Открыта 14.10.2026</p></div><div class="outlet-state"><strong>Новая точка</strong><span>4 заказа <span class="context-divider"></span> 23 SKU</span></div></div>
           <div class="outlet-grid">
-            <section class="analysis-block" aria-labelledby="basket-title"><div class="region-heading"><div><h2 id="basket-title">ДНК корзины точки</h2><p class="region-subtitle">Доли пяти товарных групп</p></div><span class="unit-label">% от корзины</span></div>
+            <section class="analysis-block" aria-labelledby="basket-title"><div class="region-heading"><div><h2 id="basket-title">Профиль покупок</h2><p class="region-subtitle">Доли продаж по товарным группам</p></div><span class="unit-label">% от продаж</span></div>
               <div class="basket-bars"><div class="basket-row"><span>Импульс</span><div class="basket-track"><i style="--bar:38%"></i></div><b class="num">38%</b></div><div class="basket-row"><span>Напитки и энергетики</span><div class="basket-track"><i style="--bar:27%"></i></div><b class="num">27%</b></div><div class="basket-row"><span>Снеки</span><div class="basket-track"><i style="--bar:18%"></i></div><b class="num">18%</b></div><div class="basket-row"><span>Шоколад плиточный</span><div class="basket-track"><i style="--bar:14%"></i></div><b class="num">14%</b></div><div class="basket-row"><span>Корма для животных</span><div class="basket-track"><i style="--bar:3%"></i></div><b class="num">3%</b></div></div>
               <p class="profile-note"><b>Дорожно-импульсный профиль.</b> Сильная связка батончиков, жвачки и напитков.</p>
             </section>
-            <section class="analysis-block calibration-block" aria-labelledby="calibration-title"><div class="region-heading"><div><h2 id="calibration-title">Калибровка и двойники</h2><p class="region-subtitle">Сходство по профилю корзины</p></div></div>
+            <section class="analysis-block calibration-block" aria-labelledby="calibration-title"><div class="region-heading"><div><h2 id="calibration-title">История и похожие точки</h2><p class="region-subtitle">Источники прогноза по этому магазину</p></div></div>
               <div class="calibration-copy"><div><span>День калибровки</span><b class="num">22 из 30</b></div><div><span>Собственные продажи</span><b class="num">68%</b></div><div><span>Двойники</span><b class="num">32%</b></div></div><div class="calibration-track" aria-label="Вес собственных продаж 68 процентов и двойников 32 процента"><i></i></div>
               <div class="table-scroll"><table class="data-table twins-table"><thead><tr><th scope="col">Точка-двойник</th><th scope="col" class="num">Сходство</th><th scope="col">Тип</th><th scope="col" class="num">Месячный оборот</th></tr></thead><tbody><tr><th scope="row">O0418</th><td class="num">96%</td><td>АЗС</td><td class="num">н/д</td></tr><tr><th scope="row">O1120</th><td class="num">93%</td><td>Магазин у дома</td><td class="num">н/д</td></tr><tr><th scope="row">O0875</th><td class="num">91%</td><td>АЗС</td><td class="num">н/д</td></tr></tbody></table></div>
             </section>
           </div>
-          <section class="data-region sku-region" aria-labelledby="sku-title"><div class="region-heading sku-heading"><div><h2 id="sku-title">Категории точки по 40 SKU</h2><p class="region-subtitle">Прогноз на январь февраль 2027</p></div><div class="table-tools"><label class="inline-search"><i class="icon ph ph-magnifying-glass" aria-hidden="true"></i><input id="sku-search" type="search" placeholder="Поиск SKU" aria-label="Найти SKU"></label><label class="visually-hidden" for="group-filter">Группа товара</label><div class="select-wrap group-filter-wrap"><select id="group-filter"><option value="all">Все группы</option><option>Импульс</option><option>Напитки и энергетики</option><option>Снеки</option><option>Шоколад плиточный</option><option>Корма для животных</option></select><i class="icon ph ph-caret-down" aria-hidden="true"></i></div></div></div>
+          <section class="data-region sku-region" aria-labelledby="sku-title"><div class="region-heading sku-heading"><div><h2 id="sku-title">План по товарам</h2><p class="region-subtitle">Прогноз и решение ядра по 40 SKU · январь–февраль 2027</p></div><div class="table-tools"><label class="inline-search"><i class="icon ph ph-magnifying-glass" aria-hidden="true"></i><input id="sku-search" type="search" placeholder="Найти товар" aria-label="Найти товар"></label><label class="visually-hidden" for="group-filter">Группа товара</label><div class="select-wrap group-filter-wrap"><select id="group-filter"><option value="all">Все группы</option><option>Импульс</option><option>Напитки и энергетики</option><option>Снеки</option><option>Шоколад плиточный</option><option>Корма для животных</option></select><i class="icon ph ph-caret-down" aria-hidden="true"></i></div></div></div>
             <div class="table-scroll"><table class="data-table sku-table"><thead><tr><th scope="col">SKU</th><th scope="col">Группа</th><th scope="col">Категория точки</th><th scope="col">Статус</th><th scope="col" class="num">Прогноз, шт/мес.</th><th scope="col" class="num">Прогноз, ₸</th></tr></thead><tbody id="sku-rows">
               <tr class="empty-table-row"><td colspan="6">Построчные оценки и статусы 40 SKU для O2741 в описании кейса не приведены.</td></tr>
             </tbody></table></div>
@@ -176,30 +158,13 @@
       </div>
     </main>
 
-    <aside class="phone-dock" id="phone-dock" aria-label="Мобильный экран Telegram-бота">
-      <div class="phone-dock-head"><div><h2>Telegram-бот ТП</h2><p>Мобильный экран</p></div><button type="button" class="icon-button phone-close" id="phone-close" aria-label="Скрыть мобильный экран"><i class="icon ph ph-x" aria-hidden="true"></i></button></div>
-      <div class="phone-frame">
-        <div class="phone-statusbar"><i class="icon ph ph-cell-signal-full" aria-hidden="true"></i></div>
-        <header class="telegram-header"><span class="bot-avatar" aria-hidden="true"><i class="icon ph ph-robot"></i></span><div><strong>metrix ТП-помощник</strong><span>бот</span></div><span class="phone-more" aria-hidden="true"><i class="icon ph ph-dots-three" aria-hidden="true"></i></span></header>
-        <div class="telegram-chat" id="telegram-chat">
-          <div class="date-pill">Сегодня</div>
-          <div class="chat-bubble user-bubble">O0016</div>
-          <article class="chat-bubble bot-bubble">
-            <h3>АЗС, Р04</h3><p class="chat-meta">ТП R01 Айгерим <span>O0016</span></p>
-            <div class="chat-section"><h4>Предложить новое</h4><p><b>S19 Энергетик 0,45 л</b></p><dl><div><dt>Прогноз</dt><dd>44 шт/мес.</dd></div><div><dt>Выгода EV</dt><dd>28 600 ₸</dd></div><div><dt>Вес</dt><dd>20,7 кг</dd></div><div><dt>Окупит min_pack</dt><dd>88%</dd></div></dl><p class="chat-reason">Высокий импульсный спрос. Аналоги дают 44 шт/мес.</p></div>
-            <div class="chat-section"><h4>Дозаказать сейчас</h4><p>S01, S22</p></div>
-            <div class="chat-section"><h4>Не предлагать</h4><p><b>S34 Корм влажный</b><br>Нет зоополки.</p></div>
-          </article>
-          <p class="bot-note" id="bot-note" aria-live="polite">Ответы в этом макете не отправляются.</p>
-          <div class="telegram-actions"><button type="button" class="telegram-action action-place" data-bot-action="Поставил">Поставил</button><button type="button" class="telegram-action" data-bot-action="Отказ: нет места">Отказ: нет места</button><button type="button" class="telegram-action" data-bot-action="Отказ: цена">Отказ: цена</button></div>
-        </div>
-        <div class="telegram-input"><span aria-hidden="true"><i class="icon ph ph-plus"></i></span><span>Сообщение</span><span aria-hidden="true"><i class="icon ph ph-microphone"></i></span></div>
-        <div class="phone-home" aria-hidden="true"></div>
-      </div>
-    </aside>
   </div>
 
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+  <script src="./supabase-config.js"></script>
   <script src="./app.js" defer></script>
+  <script type="module" src="./realtime.js"></script>
+  <script type="module" src="./dashboard-data.js"></script>
+  <script type="module" src="./core-screens.js"></script>
 </body>
 </html>

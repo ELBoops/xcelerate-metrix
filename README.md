@@ -45,7 +45,7 @@
 ## ⚡ Быстрый старт для жюри и автопроверки
 
 1. Поместите исходные файлы датасета в папку `data/` (путь задаётся константой `DATA` в начале `ml/run.py`).
-2. Установите зависимости и запустите расчёт одной командой:
+2. Используйте Python **3.13.7** и установите зафиксированные зависимости:
 
 ```bash
 pip install -r ml/requirements.txt
@@ -59,6 +59,8 @@ python ml/run.py
 | `categories.csv` | `outlet_id, sku_id, category` | Интерпретируемые категории точек по каждому SKU (3–6 + `KA`) |
 | `forecast.csv` | `outlet_id, sku_id, units_per_month` | Прогноз продаж для всех `4 000` пар из `test_pairs.csv` |
 | `plan.csv` | `rep_id, outlet_id, sku_id, action, units, amount_kzt, kg, reason` | План для каждого ТП: `current`, до 15 `new` и `do_not_sell` |
+
+`forecast.csv` содержит все пары из `test_pairs.csv`; `units_per_month` — среднее за январь и февраль 2027 года с учётом нулевых месяцев и округлением к шагу 0.5. В `categories.csv` должна быть категория для каждой пары точка–товар, не более 7 разных категорий на один SKU (до 6 сегментов и отдельная категория KA). Для строк `new` не допускаются отгрузки этого товара в точку за последние 12 месяцев и пары из `val_pairs.csv`; лимит плана — 15 новых строк на ТП. Версия Python и все зависимости зафиксированы для воспроизводимого запуска.
 
 ---
 
@@ -82,7 +84,7 @@ xcelerate-metrix/
 │   │   ├── seed.ts                      # Разовая заливка CSV/JSON в Supabase
 │   │   └── supabase.ts                  # Клиент Supabase
 │   └── package.json
-└── web/                                 # React + TypeScript + CSS Modules
+└── web/                                 # Статическое приложение HTML/CSS/JS
     ├── src/
     │   ├── pages/                       # (или app/ при использовании Next.js)
     │   │   ├── SupervisorDashboard/     # Сводка SV1–SV5 + Realtime прогресс из бота
@@ -120,23 +122,24 @@ xcelerate-metrix/
 **`backend/.env`**
 ```env
 SUPABASE_URL=https://<project-id>.supabase.co
-SUPABASE_SERVICE_KEY=<service-role-key>
+SUPABASE_SECRET_KEY=<server-only-secret-key>
 TELEGRAM_BOT_TOKEN=<telegram-bot-token>
+TELEGRAM_REP_MAP=<telegram-user-id>:R01
 PORT=4000
 ```
 
 **`web/.env.local`**
 ```env
 NEXT_PUBLIC_SUPABASE_URL=https://<project-id>.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=<anon-public-key>
-NEXT_PUBLIC_API_URL=http://localhost:4000
+NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=<publishable-key>
 ```
-> *Если фронтенд собран на Vite, замените префикс `NEXT_PUBLIC_` на `VITE_`.*
+
+`web/index.html` — статическая страница. В `web/.env.local` задайте `NEXT_PUBLIC_SUPABASE_URL` и `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`; `npm run build` создаст игнорируемый Git-файл `web/supabase-config.js`. При сборке на хостинге задайте те же переменные окружения. В браузер попадает только publishable/anon key, доступ к таблицам ограничивается RLS. `SUPABASE_SECRET_KEY` и старый `service_role` ключ в веб-конфигурацию добавлять нельзя.
 
 ### 3. Пошаговый запуск
 
 ```bash
-# Шаг 1. Сгенерировать CSV и витрину export_web.json
+# Шаг 1. (Если обновляли модель) Сгенерировать CSV и витрину export_web.json
 pip install -r ml/requirements.txt
 python ml/run.py
 
@@ -144,22 +147,36 @@ python ml/run.py
 cd backend
 npm install
 npx tsx src/seed.ts
-
-# Шаг 3. Запустить REST API и Telegram-бота (в двух отдельных терминалах)
-npm run dev:server
-npm run dev:bot
-
-# Шаг 4. Запустить фронтенд (в новом терминале)
-cd ../web
-npm install
-npm run dev
 ```
+
+Запустите бот в **первом окне CMD** из корня репозитория:
+
+```bat
+cd backend
+npm install
+npm run bot
+```
+
+В `backend/.env` должен быть `TELEGRAM_BOT_TOKEN`. Для привязки представителя задайте `TELEGRAM_REP_MAP` в формате `123456789:R01` (ID можно узнать командой `/whoami` у бота).
+
+Запустите сайт во **втором окне CMD**, также из корня репозитория:
+
+```bat
+cd web
+npm install
+npm run build
+npx serve .
+```
+
+Бот и веб-сервер — два отдельных процесса. Оба окна оставьте открытыми. `npx serve .` раздаёт только статические файлы интерфейса и Telegram-бот не запускает.
+
+В боте команда `/whoami` показывает Telegram ID пользователя; без явной привязки в `TELEGRAM_REP_MAP` бот не раскрывает план и не принимает отметки. Команды `/start` и `/plan` показывают новые постановки. Ответ записывается в `field_events`, откуда веб-лента получает обновление через Supabase Realtime.
 
 ---
 
 ## 🖥 Интерфейс metrix Forecast
 
-Статический интерфейс аналитической платформы находится в `web/index.html`. Откройте файл в браузере, чтобы посмотреть сводку супервайзера, план ТП, карточку точки и анализ модели. Макет поддерживает навигацию, поиск и экспорт CSV; отметки в демонстрации не отправляются в Supabase.
+Статический интерфейс находится в `web/index.html`. После `npm run build` запустите его через HTTP-сервер. Сводка, план ТП, карточка точки, анализ модели, поиск и отметки Telegram читают данные из Supabase; изменения `field_events` приходят через Realtime.
 
 ## 🗄 Контракт данных (Supabase)
 

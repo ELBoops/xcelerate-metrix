@@ -1,0 +1,10 @@
+{
+  "name": "metrix-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node generate-config.js",
+    "check": "node --check app.js && node --check realtime.js && node --check dashboard-data.js && node --check core-screens.js && node --check generate-config.js && node --check supabase-config.example.js"
+  }
+}

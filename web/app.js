@@ -15,8 +15,6 @@
   const navNodes = [...document.querySelectorAll('[data-screen]')];
   const breadcrumb = document.querySelector('#breadcrumb-current');
   const toast = document.querySelector('#toast');
-  const phoneDock = document.querySelector('#phone-dock');
-  const phoneOpen = document.querySelector('#phone-open');
   const supervisorSelect = document.querySelector('#supervisor-select');
 
   function setUrlState(key, value) {
@@ -35,11 +33,6 @@
 
   function openScreen(name, options = {}) {
     if (!screenNames[name]) return;
-    const isKnownGroup = supervisorSelect.value.startsWith('SV1');
-    if (!isKnownGroup) {
-      showToast('Сначала выберите SV1, для которой в кейсе есть данные.');
-      return;
-    }
     currentScreen = name;
     screenNodes.forEach((node) => {
       const isCurrent = node.id === `screen-${name}`;
@@ -62,13 +55,11 @@
   document.addEventListener('click', (event) => {
     const route = event.target.closest('[data-screen], [data-open-screen]');
     if (route) {
+      if (route.dataset.openScreen === 'plan') {
+        const firstRep = document.querySelector('#team-rows [data-rep]');
+        if (firstRep) { selectRep(firstRep.dataset.rep); return; }
+      }
       openScreen(route.dataset.screen || route.dataset.openScreen);
-      return;
-    }
-    if (event.target.closest('[data-phone-open]')) {
-      phoneDock.classList.add('is-open');
-      phoneOpen.setAttribute('aria-expanded', 'true');
-      document.querySelector('#phone-close').focus();
       return;
     }
     const feedButton = event.target.closest('[data-feed-filter]');
@@ -80,7 +71,7 @@
         button.setAttribute('aria-pressed', String(selected));
       });
       document.querySelectorAll('.event-item').forEach((item) => {
-        item.hidden = currentFeedFilter !== 'all' && item.dataset.kind !== currentFeedFilter;
+        item.hidden = !item.classList.contains('is-empty') && currentFeedFilter !== 'all' && item.dataset.kind !== currentFeedFilter;
       });
       setUrlState('feed', currentFeedFilter === 'all' ? '' : currentFeedFilter);
       return;
@@ -122,7 +113,7 @@
   }
 
   document.querySelectorAll('.event-item').forEach((item) => {
-    item.hidden = currentFeedFilter !== 'all' && item.dataset.kind !== currentFeedFilter;
+    item.hidden = !item.classList.contains('is-empty') && currentFeedFilter !== 'all' && item.dataset.kind !== currentFeedFilter;
   });
   document.querySelectorAll('[data-feed-filter]').forEach((button) => {
     const selected = button.dataset.feedFilter === currentFeedFilter;
@@ -135,50 +126,32 @@
     const code = select.value;
     const option = select.selectedOptions[0];
     document.querySelector('#rep-context').textContent = option.textContent.replace(', ', ' ');
-    const isR01 = code === 'R01';
-    document.querySelector('#rep-summary').hidden = !isR01;
-    document.querySelector('.tab-bar').hidden = !isR01;
+    document.querySelector('#rep-summary').hidden = false;
+    document.querySelector('.tab-bar').hidden = false;
     const selectedTab = document.querySelector('[data-plan-tab].is-active').dataset.planTab;
-    document.querySelectorAll('.tab-panel').forEach((panel) => { panel.hidden = !isR01 || panel.id !== `panel-${selectedTab}`; });
-    document.querySelector('#rep-empty').hidden = isR01;
-    if (!isR01) {
-      const knownSummary = {
-        R02: 'Из сводки: 100 точек и 5 из 15 постановок. Остальные показатели R02 не указаны.',
-        R03: 'В сводке есть имя и 100 точек. Показатели R03 не указаны.',
-        R04: 'В сводке есть имя и 100 точек. Показатели R04 не указаны.',
-        R05: 'В сводке есть имя и 100 точек. Показатели R05 не указаны.',
-        R17: 'Из сводки: 100 точек и 121 возврат. Остальные показатели R17 не указаны.'
-      };
-      document.querySelector('#rep-empty-copy').textContent = knownSummary[code] || `В кейсе нет имени и показателей для ${code}.`;
-    }
-    setUrlState('rep', isR01 ? '' : code);
+    document.querySelectorAll('.tab-panel').forEach((panel) => { panel.hidden = panel.id !== `panel-${selectedTab}`; });
+    document.querySelector('#rep-empty').hidden = true;
+    setUrlState('rep', code === 'R01' ? '' : code);
   }
   document.querySelector('#rep-select').addEventListener('change', updateRepView);
 
-  document.querySelectorAll('[data-rep]').forEach((row) => {
-    const openRep = () => {
-      const select = document.querySelector('#rep-select');
-      const rep = row.dataset.rep;
-      select.value = rep;
-      updateRepView();
-      openScreen('plan');
-    };
-    row.addEventListener('click', openRep);
-    row.addEventListener('keydown', (event) => {
-      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); openRep(); }
-    });
+  function selectRep(repId) {
+    const select = document.querySelector('#rep-select');
+    select.value = repId;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    openScreen('plan');
+  }
+
+  document.addEventListener('click', (event) => {
+    const row = event.target.closest('#team-rows [data-rep]');
+    if (row) selectRep(row.dataset.rep);
   });
 
   supervisorSelect.addEventListener('change', (event) => {
-    const isSV1 = event.target.value.startsWith('SV1');
-    const empty = document.querySelector('#context-empty');
-    document.querySelector('#context-empty-copy').textContent = isSV1
-      ? 'Данные группы SV1 доступны в кейсе.'
-      : `В приложенном кейсе переданы данные SV1. Данные ${event.target.value.slice(0, 3)} отсутствуют.`;
-    screenNodes.forEach((node) => { node.hidden = !isSV1; });
-    empty.hidden = isSV1;
-    if (isSV1) openScreen(currentScreen);
-    setUrlState('sv', isSV1 ? '' : event.target.value.slice(0, 3));
+    document.querySelector('#context-empty').hidden = true;
+    screenNodes.forEach((node) => { node.hidden = node.id !== `screen-${currentScreen}`; });
+    openScreen(currentScreen);
+    setUrlState('sv', event.target.value === 'SV1' ? '' : event.target.value);
   });
 
   document.querySelector('#sku-search').addEventListener('input', filterSkuRows);
@@ -197,6 +170,11 @@
   }
 
   const searchInput = document.querySelector('#global-search');
+  const searchShortcut = document.querySelector('.search-box kbd');
+  if (searchShortcut) {
+    const platform = navigator.userAgentData?.platform || navigator.platform || '';
+    searchShortcut.textContent = platform.includes('Mac') ? '⌘ K' : 'Ctrl K';
+  }
   document.addEventListener('keydown', (event) => {
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
       event.preventDefault();
@@ -204,8 +182,6 @@
     }
     if (event.key === 'Escape') {
       searchInput.blur();
-      phoneDock.classList.remove('is-open');
-      phoneOpen.setAttribute('aria-expanded', 'false');
       document.querySelector('#sidebar').classList.remove('is-open');
     }
   });
@@ -214,31 +190,31 @@
   });
   function searchForTerm(term) {
     if (!term) return;
+    if (window.METRIX_CORE?.search) {
+      window.METRIX_CORE.search(term).catch((error) => showToast(`Поиск не выполнен: ${error.message}`));
+      return;
+    }
     const normalized = term.toUpperCase();
     document.querySelectorAll('.search-match').forEach((node) => node.classList.remove('search-match'));
     const repSelect = document.querySelector('#rep-select');
     if (/^R\d{2}$/.test(normalized) && [...repSelect.options].some((option) => option.value === normalized)) {
-      repSelect.value = normalized;
-      updateRepView();
-      openScreen('plan');
+      selectRep(normalized);
       const repRow = document.querySelector(`[data-rep="${CSS.escape(normalized)}"]`);
       if (repRow) repRow.classList.add('search-match');
       setUrlState('q', normalized);
       showToast(`Найден торговый представитель ${normalized}.`);
       return;
     }
-    const candidates = [...document.querySelectorAll('[data-rep], .event-item, .plan-table tbody tr, #sku-rows tr, #outlet-title, .bot-bubble')];
+    const candidates = [...document.querySelectorAll('[data-rep], .event-item, .plan-table tbody tr, #sku-rows tr, #outlet-title')];
     const target = candidates.find((node) => node.textContent.toUpperCase().includes(normalized));
     if (!target) {
       setUrlState('q', normalized);
-      showToast(`По запросу «${term}» совпадений в переданных данных нет.`);
+      showToast(`По запросу «${term}» совпадений в базе нет.`);
       return;
     }
     const repRow = target.closest('[data-rep]');
     if (repRow) {
-      repSelect.value = repRow.dataset.rep;
-      updateRepView();
-      openScreen('plan');
+      selectRep(repRow.dataset.rep);
     } else if (target.matches('.event-item')) {
       if (target.hidden) document.querySelector('[data-feed-filter="all"]').click();
       openScreen('dashboard');
@@ -246,10 +222,6 @@
       openScreen('plan');
     } else if (target.matches('#outlet-title')) {
       openScreen('outlet');
-    } else if (target.matches('.bot-bubble')) {
-      openScreen('plan');
-      phoneDock.classList.add('is-open');
-      phoneOpen.setAttribute('aria-expanded', 'true');
     }
     target.classList.add('search-match');
     setUrlState('q', normalized);
@@ -261,29 +233,23 @@
     const expanded = sidebar.classList.toggle('is-open');
     event.currentTarget.setAttribute('aria-expanded', String(expanded));
   });
-  phoneOpen.addEventListener('click', () => {
-    const isOpen = phoneDock.classList.toggle('is-open');
-    phoneOpen.setAttribute('aria-expanded', String(isOpen));
-    if (isOpen) document.querySelector('#phone-close').focus();
-  });
-  document.querySelector('#phone-close').addEventListener('click', () => {
-    phoneDock.classList.remove('is-open');
-    phoneOpen.setAttribute('aria-expanded', 'false');
-    phoneOpen.focus();
-  });
-  document.querySelectorAll('[data-bot-action]').forEach((button) => {
-    button.addEventListener('click', () => showToast('Ответ не отправлен. Telegram в этом макете не подключён.'));
-  });
-
   document.querySelector('#export-csv').addEventListener('click', () => {
     const screen = document.querySelector(`#screen-${currentScreen}`);
-    const tables = [...screen.querySelectorAll('table')].filter((table) => table.closest('[hidden]') === null);
-    if (!tables.length) {
+    const preferredTable = {
+      dashboard: '.team-table',
+      plan: '.tab-panel:not([hidden]) .plan-table',
+      outlet: '.sku-table',
+    }[currentScreen];
+    const table = currentScreen === 'model'
+      ? screen.querySelector('#model-group-table') || screen.querySelector('.baseline-table')
+      : screen.querySelector(preferredTable);
+    if (!table) {
       showToast('В этом разделе нет таблицы для экспорта.');
       return;
     }
-    const table = tables[0];
-    const rows = [...table.querySelectorAll('tr')].map((row) => [...row.querySelectorAll('th, td')].map((cell) => csvCell(cell.innerText.replace(/\s+/g, ' ').trim())).join(';'));
+    const rows = [...table.querySelectorAll('tr')]
+      .filter((row) => !row.hidden)
+      .map((row) => [...row.querySelectorAll('th, td')].map((cell) => csvCell(cell.innerText.replace(/\s+/g, ' ').trim())).join(';'));
     const blob = new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
