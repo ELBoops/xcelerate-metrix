@@ -14,7 +14,11 @@
     "test:bot": "tsx scripts/smoke-bot.ts",
     "test:supervisors": "tsx scripts/test-supervisors.ts",
     "test:miniapp": "tsx scripts/test-miniapp.ts",
-    "admin:hash": "tsx scripts/hash-password.ts"
+    "admin:hash": "tsx scripts/hash-password.ts",
+    "test:analytics": "tsx scripts/test-analytics-core.ts",
+    "test:workspace": "tsx scripts/test-workspace.ts",
+    "seed:report": "tsx src/seed-report.ts",
+    "test:access": "tsx scripts/test-access.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.49.0",

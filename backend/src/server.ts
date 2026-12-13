@@ -3,11 +3,10 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import express, { type Request, type Response, type NextFunction } from 'express';
-import cors from 'cors';
-import { MODE, ROOT, repo } from './supabase.js';
+import { MODE, ROOT, envWarnings, repo } from './supabase.js';
 import { createAccess, type Access } from './access.js';
 import { createWebAuth, type WebAuth } from './web-auth.js';
-import { createMiniAppRouter, type Notify } from './miniapp.js';
+import { createMiniAppRouter, telegramNotifier, type Notify } from './miniapp.js';
 import {
   commitCsv, createSupervisor, freeReps, listSupervisors, previewCsv, reassignRep, setSupervisorStatus,
   supervisorChanges, supervisorHistory,
@@ -16,6 +15,8 @@ import { CSV_TEMPLATE, MAX_CSV_BYTES, resultsCsv } from './supervisor-csv.js';
 import {
   dataStatus, humanError, insights, outletCard, recordFieldEvent, repPlan, search, supervisorSummary, UserFacingError,
 } from './service.js';
+import { workspaceRouter } from './workspace.js';
+import { createAccounts, type Accounts } from './accounts.js';
 import type { FieldStatus } from './types.js';
 
 const STATUSES: FieldStatus[] = ['placed', 'rejected_space', 'rejected_price', 'revisit'];
@@ -31,14 +32,26 @@ export function createApp(opts: {
   access?: Access; internalToken?: string; webAuth?: WebAuth; serveWeb?: boolean;
   /** Токен бота для проверки initData мини-аппа (по умолчанию TELEGRAM_BOT_TOKEN). */
   botToken?: string; notify?: Notify;
+  /** Пользователи и группы (по умолчанию — Supabase или backend/.local) */
+  accounts?: Accounts;
 } = {}) {
   const access = opts.access ?? createAccess();
-  const auth = opts.webAuth ?? createWebAuth();
+  const accounts = opts.accounts ?? createAccounts();
+  // Администраторы: WEB_ADMINS из .env + активные администраторы из базы (app_accounts)
+  const auth = opts.webAuth ?? createWebAuth({
+    lookup: async (login) => {
+      const a = await accounts.get(login);
+      return a && a.role === 'admin' && a.status === 'active' && a.source === 'db' && a.password_hash ? a.password_hash : undefined;
+    },
+  });
+  const botToken = opts.botToken ?? process.env.TELEGRAM_BOT_TOKEN ?? '';
+  const notify = opts.notify ?? telegramNotifier(botToken);
   const internalToken = (opts.internalToken ?? process.env.INTERNAL_API_TOKEN ?? '').trim();
 
   const app = express();
   app.disable('x-powered-by');
-  app.use(cors());
+  app.use('/api', (_req,res,next)=>{res.setHeader('Cache-Control','no-store');next();});
+  // Same-origin web app; no cross-origin credentialed API.
   const smallJson = express.json({ limit: '16kb' });
   const fileJson = express.json({ limit: `${Math.ceil((MAX_CSV_BYTES * 4) / 3 / 1024) + 16}kb` }); // base64 файла CSV
   app.use((req, res, next) => (req.path.startsWith('/api/admin/supervisors/import/') ? fileJson : smallJson)(req, res, next));
@@ -48,6 +61,13 @@ export function createApp(opts: {
   const notFound = (res: Response, error: string) => res.status(404).json({ error });
 
   app.get('/api/health', (_req, res) => res.json({ ok: true, mode: MODE }));
+
+  app.use('/api/analytics', workspaceRouter({ admin: auth, accounts, notify: (id, text) => notify(id, text), adminTelegramIds: () => access.adminIds }));
+  // Legacy data endpoints are admin-only; trusted bot may read events in local mode.
+  app.use(['/api/status','/api/reps','/api/supervisors','/api/outlets','/api/insights','/api/search','/api/events'], (req,res,next)=> {
+    if(['/api/events','/api/status'].includes(req.originalUrl.split('?')[0]) && internalToken && sameSecret(req.get('x-internal-token')??'',internalToken)) return next();
+    return auth.require(req,res,next);
+  });
 
   // Время последнего обновления данных модели (seed) и последней отметки из Telegram
   app.get('/api/status', route(async (_req, res) => res.json(await dataStatus())));
@@ -91,7 +111,7 @@ export function createApp(opts: {
     const reps = (await repo().reps())
       .filter((r) => (!sv || r.supervisor_id === sv) && (!only.length || only.includes(r.rep_id)))
       .map((r) => r.rep_id);
-    res.json(await repo().events(reps, limit));
+    res.json(reps.length ? await repo().events(reps, limit) : []);
   }));
 
   // Запись отметки — только для доверенного бота (заголовок X-Internal-Token) и только по своей строке плана.
@@ -130,12 +150,12 @@ export function createApp(opts: {
   // --------------------------- Telegram Mini App ---------------------------
   // Пользователь — только из initData (HMAC с токеном бота), права — access.ts, отметки — record_field_event.
   app.use('/api/tma', createMiniAppRouter({
-    access, botToken: opts.botToken ?? process.env.TELEGRAM_BOT_TOKEN ?? '', notify: opts.notify,
+    access, botToken, notify, accounts,
   }));
 
   // --------------------------- администрирование сайта ---------------------------
   app.post('/api/admin/login', route((req, res) => auth.login(req, res) as Promise<unknown>));
-  app.post('/api/admin/logout', (req, res) => auth.logout(req, res));
+  app.post('/api/admin/logout', (req, res) => {if(req.get('x-requested-with')!=='metrix-web')return res.status(403).json({error:'Запрос отклонён.'});return auth.logout(req,res);});
   app.get('/api/admin/me', (req, res) => auth.me(req, res));
   app.use('/api/admin', auth.require); // всё ниже — только для вошедшего администратора
 
@@ -198,7 +218,7 @@ export function createApp(opts: {
   // Тот же адрес, что у API: cookie администратора работает без передачи секретов в браузер.
   if (opts.serveWeb ?? process.env.SERVE_WEB !== '0') {
     const webDir = path.join(ROOT, 'web');
-    const allowed = /^\/(?:index\.html|[\w-]+\.(?:css|js)|assets\/[\w.-]+\.(?:svg|png|webp|ico)|tma\/(?:index\.html|[\w-]+\.(?:css|js)))$/;
+    const allowed = /^\/(?:index\.html|workspace\.html|[\w-]+\.(?:css|js)|assets\/[\w.-]+\.(?:svg|png|webp|ico)|tma\/(?:index\.html|workspace\.html|[\w-]+\.(?:css|js)))$/;
     // Мини-апп: свой CSP (скрипт Telegram — единственный внешний), без кэша — Telegram держит старые версии
     const tmaHeaders = {
       'X-Content-Type-Options': 'nosniff',
@@ -209,10 +229,12 @@ export function createApp(opts: {
         "connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'",
     };
     app.get(/^\/(?!api\/).*/, (req, res, next) => {
+      if (req.path === '/' && req.query.screen === 'supervisors') return res.redirect('/index.html?screen=supervisors');
       if (req.path === '/tma') return res.redirect(301, '/tma/');
-      const p = req.path === '/' ? '/index.html' : req.path === '/tma/' ? '/tma/index.html' : req.path;
-      if (!allowed.test(p) || /generate-config|\.example\./.test(p)) return next();
-      const headers = p.startsWith('/tma/') ? tmaHeaders : { 'X-Content-Type-Options': 'nosniff' };
+      const p = req.path === '/' ? '/workspace.html' : req.path === '/tma/' ? '/tma/index.html' : req.path;
+      if (!allowed.test(p) || /generate-config|supabase-config|\.example\./.test(p)) return next();
+      if (p === '/index.html' && !auth.sessionLogin?.(req)) return res.redirect('/');
+      const headers = p.startsWith('/tma/') ? tmaHeaders : { 'X-Content-Type-Options': 'nosniff', 'Cache-Control':'no-store', 'Referrer-Policy':'no-referrer', 'X-Frame-Options':'DENY', ...(p==='/workspace.html'?{'Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"}:{}) };
       res.sendFile(path.join(webDir, p), { dotfiles: 'deny', headers }, (e) => e && next());
     });
   }
@@ -238,6 +260,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   }
   const port = Number(process.env.PORT ?? 4000);
   if (!process.env.TELEGRAM_BOT_TOKEN) console.warn('⚠ TELEGRAM_BOT_TOKEN не задан — мини-приложение (/tma/) не сможет проверить вход.');
+  for (const w of envWarnings()) console.warn(`⚠ ${w}`);
   if (!process.env.WEB_ADMINS) console.warn('⚠ WEB_ADMINS не задан — вход администратора сайта выключен (npm run admin:hash).');
   createApp().listen(port, () => console.log(`Сайт: http://localhost:${port}/ · Мини-апп: http://localhost:${port}/tma/ · API: http://localhost:${port}/api (режим данных: ${MODE})`));
 }

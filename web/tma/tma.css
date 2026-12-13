@@ -363,3 +363,24 @@ button.row:active, a.row:active { background: var(--surface-2); }
 .tab { min-width: 0; font-size: 10.5px; }
 
 .row-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+
+/* ---------- сводка сотрудника: рекомендации и сравнение команд ---------- */
+.positive { color: var(--success); }
+.negative { color: var(--error); }
+.btn-sm { min-height: 34px; padding: 0 10px; font-size: 13px; }
+.rec { display: grid; gap: 4px; padding: 14px; border: 1px solid var(--rule); border-radius: var(--radius-card); background: var(--surface); box-shadow: var(--shadow); }
+.rec-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.rec-title { margin: 2px 0 0; font-size: 15px; line-height: 1.3; letter-spacing: -0.01em; }
+.rec-links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+.rec-links .btn { padding: 0 8px; color: var(--accent-deep); }
+.rec-links svg { width: 16px; height: 16px; }
+.badge.prio-high { background: var(--error-wash); color: var(--error); }
+.badge.prio-medium { background: var(--warning-wash); color: var(--warning); }
+.badge.prio-low { background: var(--surface-2); color: var(--ink-2); }
+.team-row { padding: 10px 0; border-top: 1px solid var(--rule); }
+.team-row:first-child { border-top: 0; padding-top: 0; }
+.team-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin-bottom: 6px; }
+.team-row .hbar { margin-top: 0; }
+.hbar-track em.avg-mark { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--ink); border-radius: 1px; }
+.hbar-track { overflow: visible; }
+.hbar-track i { overflow: hidden; }

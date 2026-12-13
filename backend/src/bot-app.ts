@@ -83,7 +83,7 @@ export function createBot(token: string, opts: BotOptions = {}) {
   const { adminIds, repMap } = access;
   const apiUrl = (opts.apiUrl ?? 'http://localhost:4000').replace(/\/$/, '');
   const internalToken = (opts.internalToken ?? '').trim();
-  if (opts.remoteEvents !== false) useRemoteEvents(apiUrl); // локальный режим: отметки читаем с сервера API
+  if (opts.remoteEvents !== false) useRemoteEvents(apiUrl, internalToken); // локальный режим: отметки читаем с сервера API
 
   const isAdmin = (ctx: Ctx) => access.isAdmin(ctx.from?.id);
   const lockedRep = (ctx: Ctx) => (ctx.from && !isAdmin(ctx) ? repMap.get(String(ctx.from.id)) : undefined);

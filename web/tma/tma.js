@@ -129,8 +129,10 @@
     seq: 0,
   };
   const isAdmin = () => !!(S.me && S.me.is_admin);
-  const activeRep = () => (isAdmin() ? S.rep || S.me.rep_id : S.me && S.me.rep_id);
-  const repQ = () => (isAdmin() && activeRep() ? `?rep=${encodeURIComponent(activeRep())}` : '');
+  /** Администратор или супервайзер (сотрудник): выбор ТП, сводка, заявки */
+  const isStaff = () => !!(S.me && (S.me.is_staff || S.me.is_admin));
+  const activeRep = () => (isStaff() ? S.rep || S.me.rep_id : S.me && S.me.rep_id);
+  const repQ = () => (isStaff() && activeRep() ? `?rep=${encodeURIComponent(activeRep())}` : '');
   const repName = (id) => (S.me && S.me.reps.find((r) => r.rep_id === id) || {}).rep_name || '';
 
   // ---------------------------------------------------------------- общие элементы
@@ -228,11 +230,11 @@
 
   function tabsFor() {
     const tp = [['plan', 'План', 'plan'], ['outlets', 'Точки', 'pin']];
-    if (!isAdmin()) return [...tp, ['model', 'Модель', 'chart']];
+    if (!isStaff()) return [...tp, ['model', 'Модель', 'chart']];
     return [['team', 'Сводка', 'team'], ...tp, ['events', 'Отметки', 'feed'], ['requests', 'Заявки', 'inbox'], ['model', 'Модель', 'chart']];
   }
   function renderTabs() {
-    const onboarding = !isAdmin() && !S.me.rep_id;
+    const onboarding = !isStaff() && !S.me.rep_id;
     el.tabs.hidden = onboarding;
     el.app.classList.toggle('no-tabs', onboarding);
     if (onboarding) return;
@@ -244,10 +246,10 @@
   function renderChip() {
     const rep = activeRep();
     const chip = el.repChip;
-    chip.hidden = !(isAdmin() || rep);
+    chip.hidden = !(isStaff() || rep);
     chip.replaceChildren();
     chip.onclick = null;
-    if (isAdmin()) {
+    if (isStaff()) {
       chip.append(rep ? rep : 'Выбрать ТП', icon('down'));
       chip.onclick = pickRepForAdmin;
       chip.setAttribute('aria-label', rep ? `Работаю как ${rep}. Сменить ТП` : 'Выбрать ТП');
@@ -265,7 +267,7 @@
     renderTabs(); renderChip(); syncBack();
     el.refresh.hidden = false;
 
-    if (!isAdmin() && !S.me.rep_id) return onboarding(fresh);
+    if (!isStaff() && !S.me.rep_id) return onboarding(fresh);
     const top = S.stack[S.stack.length - 1];
     if (top && top.type === 'item') return itemScreen(top.id, fresh);
     if (top && top.type === 'outlet') return outletScreen(top.id, fresh);
@@ -307,7 +309,7 @@
     let d;
     try { d = await api(`/plan${repQ()}`); } catch (e) { return fresh() && mount(errorView(e, render)); }
     if (!fresh()) return;
-    if (isAdmin()) header('План ТП', `${d.rep.rep_id} · ${d.rep.rep_name}`);
+    if (isStaff()) header('План ТП', `${d.rep.rep_id} · ${d.rep.rep_name}`);
     const sm = d.summary;
     const total = d.items.length;
 
@@ -448,7 +450,7 @@
     const rep = activeRep();
     header('Точки и поиск', `${rep} · ${repName(rep)}`);
     const input = h('input', { class: 'input', type: 'search', inputmode: 'search', autocomplete: 'off', spellcheck: 'false', enterkeyhint: 'search',
-      placeholder: isAdmin() ? 'Точка 0047, товар S19, ТП R01' : 'Точка 0047 или товар', 'aria-label': 'Поиск по точке или товару', value: S.q || null });
+      placeholder: isStaff() ? 'Точка 0047, товар S19, ТП R01' : 'Точка 0047 или товар', 'aria-label': 'Поиск по точке или товару', value: S.q || null });
     const results = h('div');
     const listBox = h('div', null, skeleton(4));
     const listWrap = h('div', null, h('div', { class: 'section-title', text: 'Точки с новыми постановками' }), listBox);
@@ -460,7 +462,7 @@
       if (!q) return results.replaceChildren();
       const my = ++qseq;
       let r;
-      try { r = await api(`/search?q=${encodeURIComponent(q)}${isAdmin() ? `&rep=${encodeURIComponent(activeRep())}` : ''}`); }
+      try { r = await api(`/search?q=${encodeURIComponent(q)}${isStaff() ? `&rep=${encodeURIComponent(activeRep())}` : ''}`); }
       catch (e) { if (my === qseq) results.replaceChildren(errorView(e)); return; }
       if (my !== qseq || !fresh()) return;
       const blocks = [];
@@ -482,7 +484,7 @@
           h('span', { class: 'row-main' }, h('span', { class: 'row-title' }, h('span', { class: 'code-tag', text: p.outlet_id }), p.sku_name),
             h('span', { class: 'row-meta', text: `${ACTION[p.action]} · ${nf.format(Math.round(p.units))} шт · ${money(p.amount_kzt)}` })),
           icon('chev', 'chev')))));
-      results.replaceChildren(...(blocks.length ? blocks : [state('search', `По запросу «${q}» ничего нет`, isAdmin() ? 'Код точки (0047), код или название товара, код ТП (R05).' : 'Код своей точки (0047), код или название товара.')]));
+      results.replaceChildren(...(blocks.length ? blocks : [state('search', `По запросу «${q}» ничего нет`, isStaff() ? 'Код точки (0047), код или название товара, код ТП (R05).' : 'Код своей точки (0047), код или название товара.')]));
     };
     input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(runSearch, 300); });
     const form = h('form', { class: 'search-form', role: 'search', onsubmit: (ev) => { ev.preventDefault(); clearTimeout(timer); input.blur(); runSearch(); } },
@@ -593,55 +595,83 @@
       actSegs, skuBox));
   }
 
-  // --- администратор: сводка супервайзера — те же показатели, что на сайте
+  // --- сотрудник: сводка выбранных групп — объединённые группы, сравнение со средним, рекомендации (как на сайте)
+  const PRIO = { high: 'Высокий', medium: 'Средний', low: 'Низкий' };
   async function teamScreen(fresh) {
-    header('Сводка', 'Супервайзер');
+    header('Сводка', isAdmin() ? 'Администратор · все группы' : 'Супервайзер · ваши группы');
     mount(skeleton());
-    let svs;
-    try { svs = await api('/admin/supervisors'); } catch (e) { return fresh() && mount(errorView(e, render)); }
-    if (!fresh()) return;
-    if (!svs.length) return mount(state('team', 'Супервайзеров нет', 'Данные ещё не загружены (npm run seed).'));
-    if (!S.sv || !svs.some((s) => s.supervisor_id === S.sv)) S.sv = svs[0].supervisor_id;
-    const body = h('div', null, skeleton(3));
-    const segs = h('div', { class: 'segments' }, svs.map((s) =>
-      h('button', { class: `seg${s.supervisor_id === S.sv ? ' is-active' : ''}`, type: 'button',
-        onclick: () => { S.sv = s.supervisor_id; store.set('sv', S.sv); tapHaptic(); render(); } },
-        s.supervisor_name && s.supervisor_name !== s.supervisor_id ? `${s.supervisor_id} · ${s.supervisor_name}` : s.supervisor_id)));
-    mount(h('div', { class: 'stack' }, segs, body));
+    const saved = (() => { try { return JSON.parse(store.get('groups') || 'null'); } catch { return null; } })();
+    const q = Array.isArray(saved) && saved.length ? `?groups=${encodeURIComponent(saved.join(','))}` : '';
     let d;
-    try { d = await api(`/admin/team/${encodeURIComponent(S.sv)}`); } catch (e) { return fresh() && body.replaceChildren(errorView(e, render)); }
+    try { d = await api(`/admin/overview${q}`); }
+    catch (e) {
+      if (q && (e.status === 403 || e.status === 409)) { store.set('groups', null); return render(); } // группы изменились
+      return fresh() && mount(errorView(e, render));
+    }
     if (!fresh()) return;
-    header('Сводка', `${d.supervisor_id}${d.supervisor_name !== d.supervisor_id ? ' · ' + d.supervisor_name : ''} · январь–февраль 2027`);
-    const k = d.kpi;
-    const progress = h('span');
-    const share = k.progress_total ? k.progress_done / k.progress_total : 0;
-    setBar(progress, share);
-    body.replaceChildren(h('div', { class: 'stack' },
+    if (!d.available.length) return mount(state('team', 'Нет назначенных групп', 'Попросите администратора назначить вам группы в рабочем месте → «Доступ».'));
+    const sel = new Set(d.groups);
+    const segs = h('div', { class: 'segments' }, d.available.map((g) =>
+      h('button', { class: `seg${sel.has(g.supervisor_id) ? ' is-active' : ''}`, type: 'button', 'aria-pressed': sel.has(g.supervisor_id) ? 'true' : 'false',
+        onclick: () => {
+          if (sel.has(g.supervisor_id) && sel.size === 1) return toast('Нужна хотя бы одна группа');
+          sel.has(g.supervisor_id) ? sel.delete(g.supervisor_id) : sel.add(g.supervisor_id);
+          store.set('groups', JSON.stringify([...sel])); tapHaptic(); render();
+        } },
+        g.supervisor_name && g.supervisor_name !== g.supervisor_id ? `${g.supervisor_id} · ${g.supervisor_name}` : g.supervisor_id)));
+    const t = d.totals;
+    header('Сводка', `${d.groups.length > 1 ? `Вместе: ${d.groups.join(' + ')}` : d.groups[0]} · январь–февраль 2027`);
+    const progress = h('span'); setBar(progress, t.completion || 0);
+
+    const recs = d.recommendations.slice(0, 5).map((r) => h('article', { class: 'rec' },
+      h('div', { class: 'rec-top' }, h('span', { class: `badge prio-${r.priority}`, text: PRIO[r.priority] }),
+        r.impact_kzt ? h('b', { class: 'num', text: money(r.impact_kzt) }) : null),
+      h('h3', { class: 'rec-title', text: r.title }),
+      h('p', { class: 'muted small', text: r.detail }),
+      h('p', { class: 'small', text: r.action }),
+      (r.rep_id || r.outlet_id) ? h('div', { class: 'rec-links' },
+        r.outlet_id ? h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => push({ type: 'outlet', id: r.outlet_id }) }, icon('pin'), r.outlet_id) : null,
+        r.rep_id ? h('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => openRepPlan(r.rep_id) }, icon('plan'), `План ${r.rep_id}`) : null) : null));
+
+    const cmp = new Map(d.comparison.map((c) => [c.supervisor_id, c]));
+    const maxC = Math.max(0.05, ...d.teams.map((x) => x.completion || 0));
+    const teams = d.teams.map((x) => {
+      const c = cmp.get(x.supervisor_id);
+      const fill = h('i'); setBar(fill, (x.completion || 0) / maxC);
+      const avg = d.teams.length > 1 ? h('em', { class: 'avg-mark' }) : null;
+      if (avg) avg.style.left = `${Math.min(100, (d.average.completion / maxC) * 100)}%`;
+      const dpp = c && d.teams.length > 1 ? c.completion_pp : null;
+      return h('div', { class: 'team-row' },
+        h('div', { class: 'team-head' }, h('b', { text: x.supervisor_id }), h('span', { class: 'muted small', text: `${x.rep_count} ТП · выгода на ТП ${money(x.per_rep.expected_kzt)}` })),
+        h('div', { class: 'hbar' }, h('span', { text: `${x.done}/${x.new_count}` }), h('div', { class: 'hbar-track' }, fill, avg), h('b', { class: 'num', text: pct(x.completion) })),
+        dpp != null ? h('p', { class: `small ${dpp > 0 ? 'positive' : dpp < 0 ? 'negative' : 'muted'}`, text: `${dpp > 0 ? '+' : ''}${dpp} п.п. к среднему · отказы ${x.refusal_rate == null ? '—' : pct(x.refusal_rate)}` }) : null);
+    });
+
+    mount(h('div', { class: 'stack' },
+      d.available.length > 1 ? h('p', { class: 'muted small', text: 'Отметьте несколько групп — они считаются вместе.' }) : null,
+      d.available.length > 1 ? segs : null,
       h('dl', { class: 'kpis' },
-        h('div', { class: 'kpi' }, h('dt', { text: 'Текущие отгрузки' }), h('dd', { text: money(k.current_amount_kzt) }),
-          h('p', { class: 'kpi-note', text: `${nf.format(k.current_units)} шт · ${nf.format(k.current_kg)} кг` })),
-        h('div', { class: 'kpi' }, h('dt', { text: 'Потенциал новых' }), h('dd', { class: 'positive', text: `+${money(k.new_potential_kzt)}` }),
-          h('p', { class: 'kpi-note', text: `${nf.format(k.progress_total)} постановок · до 15 на ТП` })),
-        h('div', { class: 'kpi' }, h('dt', { text: 'Выполнено через Telegram' }), h('dd', { text: `${k.progress_done} / ${k.progress_total} · ${Math.round(share * 100)}%` }),
-          h('div', { class: 'mini-bar' }, progress)),
-        h('div', { class: 'kpi' }, h('dt', { text: 'Не предлагать' }), h('dd', { text: `${nf.format(k.dns_count)} пар` }),
-          h('p', { class: 'kpi-note', text: 'по актуальному плану' }))),
-      h('div', { class: 'section-title', text: `Команда торговых представителей · ${d.reps.length}` }),
-      d.reps.length
-        ? h('div', { class: 'list' }, d.reps.map((r) => {
-          const bar = h('span'); setBar(bar, r.new_count ? r.new_done / r.new_count : 0);
-          return h('button', { class: 'row', type: 'button', onclick: () => { S.rep = r.rep_id; store.set('rep', r.rep_id); S.tab = 'plan'; S.stack = []; tapHaptic(); render(); } },
-            h('span', { class: 'row-main' },
-              h('span', { class: 'row-title' }, h('span', { class: 'code-tag', text: r.rep_id }), r.rep_name),
-              h('span', { class: 'row-meta', text: `${nf.format(r.outlets)} точек · новые ${r.new_done}/${r.new_count} · выгода ${money(r.new_ev_kzt)}` }),
-              h('span', { class: 'row-meta', text: `Продаст min_pack ${pct(r.avg_prob_pass)} · возвраты за год ${nf.format(r.returns_docs)}` }),
-              h('span', { class: 'mini-bar' }, bar)),
-            r.returns_flag ? h('span', { class: 'badge badge-warn', text: 'возвраты' }) : null,
-            icon('chev', 'chev'));
-        }))
-        : state('team', 'Пока нет представителей', null),
+        h('div', { class: 'kpi' }, h('dt', { text: 'Текущие отгрузки' }), h('dd', { text: money(t.current_kzt) }), h('p', { class: 'kpi-note', text: `${nf.format(Math.round(t.current_kg))} кг в месяц` })),
+        h('div', { class: 'kpi' }, h('dt', { text: 'Потенциал новых' }), h('dd', { class: 'positive', text: `+${money(t.potential_kzt)}` }), h('p', { class: 'kpi-note', text: `${t.new_count} постановок` })),
+        h('div', { class: 'kpi' }, h('dt', { text: 'Выполнено через Telegram' }), h('dd', { text: `${t.done} / ${t.new_count} · ${pct(t.completion)}` }), h('div', { class: 'mini-bar' }, progress)),
+        h('div', { class: 'kpi' }, h('dt', { text: 'Не выполнено' }), h('dd', { text: money(t.remaining_kzt) }), h('p', { class: 'kpi-note', text: `стоп-лист ${nf.format(t.stop_count)} пар` }))),
+      h('div', { class: 'section-title', text: 'Что сделать в первую очередь' }),
+      recs.length ? h('div', { class: 'stack' }, recs) : h('p', { class: 'muted small', text: 'Особых действий не требуется.' }),
+      h('div', { class: 'section-title', text: d.teams.length > 1 ? 'Команды: выполнение и среднее' : 'Выполнение команды' }),
+      h('section', { class: 'card' }, teams, d.teams.length > 1 ? h('p', { class: 'muted small', text: 'Чёрная отметка — среднее по выбранным группам.' }) : null),
+      h('div', { class: 'section-title', text: `Торговые представители · ${d.reps.length}` }),
+      h('div', { class: 'list' }, [...d.reps].sort((a, b) => b.remaining_kzt - a.remaining_kzt).map((r) => {
+        const bar = h('span'); setBar(bar, r.new_count ? r.done / r.new_count : 0);
+        return h('button', { class: 'row', type: 'button', onclick: () => openRepPlan(r.rep_id) },
+          h('span', { class: 'row-main' },
+            h('span', { class: 'row-title' }, h('span', { class: 'code-tag', text: r.rep_id }), r.rep_name),
+            h('span', { class: 'row-meta', text: `${r.supervisor_id} · поставлено ${r.done}/${r.new_count} · не выполнено ${money(r.remaining_kzt)}` }),
+            h('span', { class: 'mini-bar' }, bar)),
+          icon('chev', 'chev'));
+      })),
       siteLink()));
   }
+  function openRepPlan(repId) { S.rep = repId; store.set('rep', repId); S.tab = 'plan'; S.stack = []; tapHaptic(); render(); }
 
   // --- администратор: отметки из поля — фильтр и причины отказов, как на сайте
   async function eventsScreen(fresh) {
@@ -812,8 +842,8 @@
       return mount(errorView(e, () => location.reload()));
     }
     const saved = store.get('tab');
-    S.tab = tabsFor().some(([id]) => id === saved) ? saved : isAdmin() ? 'team' : 'plan';
-    if (isAdmin() && S.rep && !S.me.reps.some((r) => r.rep_id === S.rep)) { S.rep = null; store.set('rep', null); }
+    S.tab = tabsFor().some(([id]) => id === saved) ? saved : isStaff() ? 'team' : 'plan';
+    if (isStaff() && S.rep && !S.me.reps.some((r) => r.rep_id === S.rep)) { S.rep = null; store.set('rep', null); }
     render();
 
     // Лента и заявки администратора обновляются сами раз в 30 секунд

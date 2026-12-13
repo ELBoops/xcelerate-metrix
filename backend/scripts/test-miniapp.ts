@@ -207,7 +207,7 @@ try {
     const item = (await call(USER, `/items/${id}`)).body;
     assert.equal(item.item.status, 'rejected_price');
     assert.equal(item.history.length, 2);
-    const pub = (await (await fetch(`${API}/api/events?repIds=R05`)).json()) as any[];
+    const pub = (await (await fetch(`${API}/api/events?repIds=R05`,{headers:{'x-internal-token':'x'.repeat(32)}})).json()) as any[];
     assert.ok(pub.some((e) => e.plan_item_id === id) && pub.every((e) => !('tg_user_id' in e)));
     ok('Отметка: 201; повтор с тем же ключом и тот же статус → 200 без дубля; смена статуса — новая строка, история 2; служебных полей Telegram в ленте нет');
   }

@@ -85,7 +85,7 @@ const buttons = (cs: Call[]) =>
 const sentTo = (cs: Call[], chat: number) => cs.filter((c) => c.method === 'sendMessage' && c.payload.chat_id === chat);
 
 async function eventsFor(rep: string): Promise<any[]> {
-  const res = await fetch(`${API}/api/events?repIds=${rep}&limit=500`);
+  const res = await fetch(`${API}/api/events?repIds=${rep}&limit=500`,{headers:{'x-internal-token':TOKEN}});
   if (!res.ok) throw new Error(`API /api/events: ${res.status}`);
   return (await res.json()) as any[];
 }
@@ -308,9 +308,9 @@ try {
   ok('Администратор с давней заявкой не застревает на «ждёт подтверждения»: выбирает ТП и сразу видит план');
 
   // 21. Данные для сайта
-  const status = (await (await fetch(`${API}/api/status`)).json()) as any;
+  const status = (await (await fetch(`${API}/api/status`,{headers:{'x-internal-token':TOKEN}})).json()) as any;
   assert.ok(status.last_event_at, 'нет last_event_at');
-  const feed = (await (await fetch(`${API}/api/events?svId=SV1`)).json()) as any[];
+  const feed = (await (await fetch(`${API}/api/events?svId=SV1`,{headers:{'x-internal-token':TOKEN}})).json()) as any[];
   assert.ok(feed.some((e) => e.plan_item_id === planItemId));
   assert.ok(feed.every((e) => !('tg_user_id' in e) && !('tg_callback_id' in e)));
   ok('/api/status и /api/events видят отметки, служебных полей Telegram в ответе нет');
